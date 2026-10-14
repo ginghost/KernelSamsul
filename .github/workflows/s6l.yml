@@ -150,19 +150,26 @@ jobs:
 
           export KBUILD_BUILD_HOST=tengoku
           export KBUILD_BUILD_USER=ief
+
           # 1. Configure GCC toolchains
           export ARCH=arm64
           export SUBARCH=arm64
 
-          export PATH="${GCC64_DIR}/bin:${GCC32_DIR}/bin:/usr/bin:$PATH"
+          export PATH="${GCC_64}/bin:${GCC_32}/bin:/usr/bin:$PATH"
 
+          # Sesuaikan prefix dengan binary yang tersedia di toolchain
           export CROSS_COMPILE=aarch64-elf-
           export CROSS_COMPILE_ARM32=arm-eabi-
 
-          export AR=aarch64-elf-ar
-          export OBJDUMP=aarch64-elf-objdump
-          export STRIP=aarch64-elf-strip
-          export KBUILD_COMPILER_STRING="$("${GCC64_DIR}/bin/aarch64-elf-gcc" --version | head -n 1)"
+          export AR="${CROSS_COMPILE}ar"
+          export OBJDUMP="${CROSS_COMPILE}objdump"
+          export STRIP="${CROSS_COMPILE}strip"
+
+          export KBUILD_COMPILER_STRING="$("${GCC_64}/bin/aarch64-elf-gcc" --version | head -n 1)"
+
+          echo "--> Checking GCC toolchain..."
+          "${GCC_64}/bin/aarch64-elf-gcc" --version | head -n 1
+          "${GCC_64}/bin/aarch64-elf-ld" -V
 
           # 2. Verify GCC and linker
           echo "--> Checking GCC toolchain..."
