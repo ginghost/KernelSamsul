@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p ~/toolchains
           echo "Cloning Clang..."
-          git clone https://gitlab.com/fadlyas07/clang-llvm.git --depth=1 ~/toolchains/clang
+          git clone https://gitlab.com/fadlyas07/clang-llvm.git -b main --depth=1 ~/toolchains/clang
 
       - name: Download Statix-GCC
         run: |
