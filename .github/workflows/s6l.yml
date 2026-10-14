@@ -151,57 +151,65 @@ jobs:
           export KBUILD_BUILD_HOST=tengoku
           export KBUILD_BUILD_USER=ief
 
-          echo "TEST PATH: *****"
-          "${GCC64_DIR}/bin/aarch64-elf-ld" -V
-          grep -nE 'LDFLAGS|LD[[:space:]]|ld\.lld|aarch64linux' \
-              arch/arm64/kernel/vdso/Makefile
-              
+          # echo "TEST PATH: *****"
+          # "${GCC64_DIR}/bin/aarch64-elf-ld" -V
+          # grep -nE 'LDFLAGS|LD[[:space:]]|ld\.lld|aarch64linux' \
+          #     arch/arm64/kernel/vdso/Makefile
+
           # 1. Setup GCC toolchain
           export ARCH=arm64
           export SUBARCH=arm64
-
           export PATH="${GCC64_DIR}/bin:${GCC32_DIR}/bin:/usr/bin:$PATH"
-
           export KBUILD_COMPILER_STRING="$("${GCC64_DIR}/bin/aarch64-elf-gcc" --version | head -n 1)"
 
-          # 2. Generate Base Config
+          # 2. Build Base Config
           echo "--> Generating Base Config: vendor/samsung/sm7125_defconfig"
 
-          make O=out \
-              ARCH=arm64 \
-              "${GCC_64}" \
-              "${GCC_32}" \
+          make -j"$(nproc --all)" O=out \
+              CROSS_COMPILE_ARM32=arm-eabi- \
+              CROSS_COMPILE=aarch64-elf- \
+              AR=aarch64-elf-ar \
+              OBJDUMP=aarch64-elf-objdump \
+              STRIP=aarch64-elf-strip \
+              LD=aarch64-elf-ld \
               vendor/samsung/sm7125_defconfig
 
-          # 3. Merge Config Fragment
+          # 3. Merge Fragment
           echo "--> Merging Fragment: arch/arm64/configs/vendor/samsung/gta4xlve.config"
 
           scripts/kconfig/merge_config.sh -m -O out \
               out/.config \
               arch/arm64/configs/vendor/samsung/gta4xlve.config
 
-          make O=out ARCH=arm64 "${GCC_64}" "${GCC_32}" olddefconfig
+          make -j"$(nproc --all)" O=out \
+              CROSS_COMPILE_ARM32=arm-eabi- \
+              CROSS_COMPILE=aarch64-elf- \
+              AR=aarch64-elf-ar \
+              OBJDUMP=aarch64-elf-objdump \
+              STRIP=aarch64-elf-strip \
+              LD=aarch64-elf-ld \
+              olddefconfig
 
-          # 4. Compile
+          # 4. Compile Image.gz
           echo "--> Building kernel with GCC..."
+          echo "--> Compiling Image.gz..."
+
           set -o pipefail
 
-          make O=out -j"$(nproc --all)" \
-              ARCH=arm64 \
-              "${GCC_64}" \
-              "${GCC_32}" \
+          make -j"$(nproc --all)" O=out \
+              CROSS_COMPILE_ARM32=arm-eabi- \
+              CROSS_COMPILE=aarch64-elf- \
+              AR=aarch64-elf-ar \
+              OBJDUMP=aarch64-elf-objdump \
+              STRIP=aarch64-elf-strip \
+              LD=aarch64-elf-ld \
               Image.gz 2>&1 | tee build.log
 
           BUILD_STATUS=$?
 
-          if [ $BUILD_STATUS -ne 0 ]; then
-            echo "Build failed with status $BUILD_STATUS"
-            echo "==================== COMPILER ERRORS ===================="
-            grep -i -n -E "error:|fatal error:|undefined reference" build.log -B 2 -A 5 || true
-            echo "=========================================================="
-            echo "Last 100 lines of build log:"
-            tail -100 build.log
-            exit $BUILD_STATUS
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+              echo "--> Kernel build failed with exit code $BUILD_STATUS"
+              exit "$BUILD_STATUS"
           fi
 
           echo "--> Kernel build completed successfully"
