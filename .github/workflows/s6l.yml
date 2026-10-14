@@ -150,37 +150,74 @@ jobs:
 
           export KBUILD_BUILD_HOST=tengoku
           export KBUILD_BUILD_USER=ief
+          # 1. Configure GCC toolchains
           export ARCH=arm64
           export SUBARCH=arm64
-          export KBUILD_COMPILER_STRING=$(${{ env.GCC64_DIR }}/bin/aarch64-elf-gcc --version | head -n 1)
-          export PATH=${{ env.GCC64_DIR }}/bin/:${{ env.GCC32_DIR }}/bin/:/usr/bin:$PATH
-          
-          # 2. Clean
-          rm -rf out && mkdir -p out
 
-          # 3. Build Base Config (TARGET_KERNEL_CONFIG)
+          export PATH="${GCC64_DIR}/bin:${GCC32_DIR}/bin:/usr/bin:$PATH"
+
+          export CROSS_COMPILE=aarch64-elf-
+          export CROSS_COMPILE_ARM32=arm-eabi-
+
+          export AR=aarch64-elf-ar
+          export OBJDUMP=aarch64-elf-objdump
+          export STRIP=aarch64-elf-strip
+          export KBUILD_COMPILER_STRING="$("${GCC64_DIR}/bin/aarch64-elf-gcc" --version | head -n 1)"
+
+          # 2. Verify GCC and linker
+          echo "--> Checking GCC toolchain..."
+          aarch64-elf-gcc --version | head -n 1
+          aarch64-elf-ld --version | head -n 1
+
+          # 3. Build Base Config
           echo "--> Generating Base Config: vendor/samsung/sm7125_defconfig"
-          make O=out vendor/samsung/sm7125_defconfig
 
-          # 4. Merge Fragment (The 'kernel.mk' Logic)
+          make O=out \
+              ARCH=arm64 \
+              CROSS_COMPILE="$CROSS_COMPILE" \
+              CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+              LD=aarch64-elf-ld \
+              AR="$AR" \
+              OBJDUMP="$OBJDUMP" \
+              STRIP="$STRIP" \
+              vendor/samsung/sm7125_defconfig
+
+          # 4. Merge Config Fragment
           echo "--> Merging Fragment: arch/arm64/configs/vendor/samsung/gta4xlve.config"
-             # This is the exact script Lineage uses to merge configs
-             scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/vendor/samsung/gta4xlve.config
-             make O=out olddefconfig
 
-          # 5. Compile (KERNEL_MAKE_CMD)
-          # For devices with CONFIG_BUILD_ARM64_DT_OVERLAY=y (overlay mode):
-          # - Build Image.gz (not Image.gz-dtb) to avoid dtbs dependency
-          # - Image.gz-dtb depends on 'dtbs' target which tries to build overlays
-          # - Overlays are applied by bootloader at runtime, not appended to kernel
-          # - This follows LineageOS methodology for overlay-enabled devices
-          
-          echo "--> Building kernel..."
+          scripts/kconfig/merge_config.sh -m -O out \
+              out/.config \
+              arch/arm64/configs/vendor/samsung/gta4xlve.config
+
+          # 5. Normalize config with GCC toolchain
+          make O=out \
+              ARCH=arm64 \
+              CROSS_COMPILE="$CROSS_COMPILE" \
+              CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+              LD=aarch64-elf-ld \
+              AR="$AR" \
+              OBJDUMP="$OBJDUMP" \
+              STRIP="$STRIP" \
+              olddefconfig
+
+          # 6. Compile Image.gz
+          echo "--> Building kernel with GCC..."
           echo "--> Compiling Image.gz..."
+
           set -o pipefail
-          make O=out -j$(nproc) Image.gz 2>&1 | tee build.log
+
+          make O=out -j"$(nproc --all)" \
+              ARCH=arm64 \
+              CROSS_COMPILE="$CROSS_COMPILE" \
+              CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+              LD=aarch64-elf-ld \
+              AR="$AR" \
+              OBJDUMP="$OBJDUMP" \
+              STRIP="$STRIP" \
+              Image.gz 2>&1 | tee build.log
+
           BUILD_STATUS=$?
-          
+
           if [ $BUILD_STATUS -ne 0 ]; then
             echo "Build failed with status $BUILD_STATUS"
             echo "==================== COMPILER ERRORS ===================="
@@ -190,6 +227,8 @@ jobs:
             tail -100 build.log
             exit $BUILD_STATUS
           fi
+
+          echo "--> Kernel build completed successfully"
 
       # -----------------------------------------------------------------------
       # PACKAGING: AnyKernel3
