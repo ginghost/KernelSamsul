@@ -20,7 +20,6 @@ jobs:
           fetch-depth: 1
 
       - name: Setup Clang
-        if: steps.cache-clang.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/toolchains
           echo "Cloning Clang..."
