@@ -1,4 +1,4 @@
-name: S6L PRxSGC
+name: S6L Test
 
 on:
   workflow_dispatch:
@@ -34,19 +34,7 @@ jobs:
         run: |
           mkdir -p ~/toolchains
           echo "Cloning Proton Clang..."
-          git clone https://github.com/kdrag0n/proton-clang.git --depth=1 ~/toolchains/clang
-
-      - name: Download Statix-GCC
-        run: |
-          cd $GITHUB_WORKSPACE
-          git clone  --depth=1 https://github.com/StatiXOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-elf.git -b 12.0.0 gcc-64
-          echo "GCC_64=CROSS_COMPILE=$GITHUB_WORKSPACE/gcc-64/bin/aarch64-elf-" >> $GITHUB_ENV
-          echo "GCC64_DIR=$GITHUB_WORKSPACE/gcc-64" >> $GITHUB_ENV
-          cd $GITHUB_WORKSPACE
-          git clone  --depth=1 https://github.com/StatiXOS/android_prebuilts_gcc_linux-x86_arm_arm-eabi.git -b 12.0.0 gcc-32
-          cd $GITHUB_WORKSPACE
-          echo "GCC_32=CROSS_COMPILE_ARM32=$GITHUB_WORKSPACE/gcc-32/bin/arm-eabi-" >> $GITHUB_ENV
-          echo "GCC32_DIR=$GITHUB_WORKSPACE/gcc-32" >> $GITHUB_ENV
+          git clone https://github.com/ZyCromerZ/SDClang/ -b 14 --depth=1 ~/toolchains/clang
 
       # -----------------------------------------------------------------------
       # DEPENDENCIES: Standard build tools required by kernel.mk
@@ -129,19 +117,6 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Compile Kernel
         run: |
-          export KBUILD_BUILD_HOST=raikiri
-          export KBUILD_BUILD_USER=ief
-          # export ARCH=arm64
-          # export SUBARCH=arm64
-          export LD=ld.lld
-          export KBUILD_COMPILER_STRING=$(~/toolchains/clang/bin/clang --version | head -n 1 | perl -pe 's/\(http.*?\)//gs' | sed -e 's/  */ /g' -e 's/[[:space:]]*$//')
-          # export PATH=~/toolchains/clang/bin:${{ env.GCC64_DIR }}/bin/:${{ env.GCC32_DIR }}/bin/:/usr/bin:$PATH
-          export PATH=${{ env.GCC64_DIR }}/bin/:${{ env.GCC32_DIR }}/bin/:/usr/bin:$PATH
-          # sed -i 's/CONFIG_LOCALVERSION="-PixelExperience"/CONFIG_LOCALVERSION="-最強"/g' arch/arm64/configs/mojito_defconfig
-          # make clean && make mrproper && rm -rf out
-          # make -j$(nproc --all) O=out mojito_defconfig
-          # make -j$(nproc --all) CC="ccache clang" O=out CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-eabi- CROSS_COMPILE=aarch64-elf- AR=llvm-ar AS=llvm-as NM=llvm-nm STRIP=llvm-strip OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump OBJSIZE=llvm-size READELF=llvm-readelf HOSTCC=clang HOSTCXX=clang++ HOSTAR=llvm-ar
-
           # 1. Setup Environment Variables (mimicking BoardConfig.mk)
           export PATH=~/toolchains/clang/bin:$PATH
           export ARCH=arm64
@@ -155,6 +130,9 @@ jobs:
           # Flags found in kernel.mk
           export LLVM=1
           export LLVM_IAS=1
+
+          export KBUILD_BUILD_HOST=raikiri
+          export KBUILD_BUILD_USER=magus
           
           # 2. Clean
           rm -rf out && mkdir -p out
