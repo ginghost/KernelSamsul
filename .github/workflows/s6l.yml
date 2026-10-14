@@ -19,22 +19,11 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      # -----------------------------------------------------------------------
-      # CACHING: Saves time by not re-downloading Clang every run
-      # -----------------------------------------------------------------------
-      - name: Cache Proton Clang
-        id: cache-clang
-        uses: actions/cache@v4
-        with:
-          path: ~/toolchains/clang
-          key: ${{ runner.os }}-proton-clang-v1
-
       - name: Setup Proton Clang
-        if: steps.cache-clang.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/toolchains
-          echo "Cloning Proton Clang..."
-          git clone https://github.com/ZyCromerZ/SDClang/ -b 14 --depth=1 ~/toolchains/clang
+          echo "Cloning Clang..."
+          git clone https://gitlab.com/fadlyas07/clang-llvm.git --depth=1 ~/toolchains/clang
 
       # -----------------------------------------------------------------------
       # DEPENDENCIES: Standard build tools required by kernel.mk
