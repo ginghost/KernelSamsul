@@ -43,15 +43,15 @@ jobs:
 
       - name: Download Eva-GCC
         run: |
-          cd $GITHUB_WORKSPACE/kernel_workspace
+          cd $GITHUB_WORKSPACE
           git clone  --depth=1 https://github.com/Dhruvgera/EvaGCC-arm64.git -b master gcc-64
-          echo "GCC_64=CROSS_COMPILE=$GITHUB_WORKSPACE/kernel_workspace/gcc-64/bin/aarch64-elf-" >> $GITHUB_ENV
-          echo "GCC64_DIR=$GITHUB_WORKSPACE/kernel_workspace/gcc-64" >> $GITHUB_ENV
-          cd $GITHUB_WORKSPACE/kernel_workspace
+          echo "GCC_64=CROSS_COMPILE=$GITHUB_WORKSPACE/gcc-64/bin/aarch64-elf-" >> $GITHUB_ENV
+          echo "GCC64_DIR=$GITHUB_WORKSPACE/gcc-64" >> $GITHUB_ENV
+          cd $GITHUB_WORKSPACE
           git clone  --depth=1 https://github.com/Dhruvgera/EvaGCC-arm.git -b master gcc-32
-          cd $GITHUB_WORKSPACE/kernel_workspace
-          echo "GCC_32=CROSS_COMPILE_ARM32=$GITHUB_WORKSPACE/kernel_workspace/gcc-32/bin/arm-eabi-" >> $GITHUB_ENV
-          echo "GCC32_DIR=$GITHUB_WORKSPACE/kernel_workspace/gcc-32" >> $GITHUB_ENV
+          cd $GITHUB_WORKSPACE
+          echo "GCC_32=CROSS_COMPILE_ARM32=$GITHUB_WORKSPACE/gcc-32/bin/arm-eabi-" >> $GITHUB_ENV
+          echo "GCC32_DIR=$GITHUB_WORKSPACE/gcc-32" >> $GITHUB_ENV
       
       # -----------------------------------------------------------------------
       # DEPENDENCIES: Standard build tools required by kernel.mk
