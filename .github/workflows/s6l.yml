@@ -1,4 +1,4 @@
-name: S6L Test
+name: S6L GFxSGC
 
 on:
   workflow_dispatch:
@@ -19,12 +19,23 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Setup Proton Clang
+      - name: Setup Clang
         run: |
           mkdir -p ~/toolchains
           echo "Cloning Clang..."
-          git clone https://gitlab.com/fadlyas07/clang-llvm.git --depth=1 ~/toolchains/clang
+          git clone https://gitlab.com/fadlyas07/clang-llvm.git -b main --depth=1 ~/toolchains/clang
 
+      - name: Download Statix-GCC
+        run: |
+          cd $GITHUB_WORKSPACE
+          git clone  --depth=1 https://github.com/StatiXOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-elf.git -b 12.0.0 gcc-64
+          echo "GCC_64=CROSS_COMPILE=$GITHUB_WORKSPACE/gcc-64/bin/aarch64-elf-" >> $GITHUB_ENV
+          echo "GCC64_DIR=$GITHUB_WORKSPACE/gcc-64" >> $GITHUB_ENV
+          cd $GITHUB_WORKSPACE
+          git clone  --depth=1 https://github.com/StatiXOS/android_prebuilts_gcc_linux-x86_arm_arm-eabi.git -b 12.0.0 gcc-32
+          cd $GITHUB_WORKSPACE
+          echo "GCC_32=CROSS_COMPILE_ARM32=$GITHUB_WORKSPACE/gcc-32/bin/arm-eabi-" >> $GITHUB_ENV
+          echo "GCC32_DIR=$GITHUB_WORKSPACE/gcc-32" >> $GITHUB_ENV
       # -----------------------------------------------------------------------
       # DEPENDENCIES: Standard build tools required by kernel.mk
       # -----------------------------------------------------------------------
@@ -34,7 +45,6 @@ jobs:
           sudo apt-get install -y bc bison build-essential ccache cpio flex git kmod \
             libncurses5-dev libssl-dev rsync zip unzip wget curl ca-certificates dwarves \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu device-tree-compiler libelf-dev
-
       # -----------------------------------------------------------------------
       # KERNELSU-NEXT: Using Legacy Setup Script
       # -----------------------------------------------------------------------
@@ -50,7 +60,6 @@ jobs:
           echo "=========================================="
           echo "✓ KernelSU-Next setup complete"
           echo "=========================================="
-
       - name: Setup AnyKernel3
         run: |
           git clone --depth=1 https://github.com/AlfCraft07/AnyKernel3.git ~/AnyKernel3
@@ -100,12 +109,23 @@ jobs:
           ## end boot install
           EOF
           chmod +x anykernel.sh
-
       # -----------------------------------------------------------------------
       # BUILD LOGIC: Extracted directly from LineageOS kernel.mk
       # -----------------------------------------------------------------------
       - name: Compile Kernel
         run: |
+          export KBUILD_BUILD_HOST=raikiri
+          export KBUILD_BUILD_USER=magus
+          # export ARCH=arm64
+          # export SUBARCH=arm64
+          export LD=ld.lld
+          export KBUILD_COMPILER_STRING=$(~/toolchains/clang/bin/clang --version | head -n 1 | perl -pe 's/\(http.*?\)//gs' | sed -e 's/  */ /g' -e 's/[[:space:]]*$//')
+          # export PATH=~/toolchains/clang/bin:${{ env.GCC64_DIR }}/bin/:${{ env.GCC32_DIR }}/bin/:/usr/bin:$PATH
+          export PATH=${{ env.GCC64_DIR }}/bin/:${{ env.GCC32_DIR }}/bin/:/usr/bin:$PATH
+          # sed -i 's/CONFIG_LOCALVERSION="-PixelExperience"/CONFIG_LOCALVERSION="-最強"/g' arch/arm64/configs/mojito_defconfig
+          # make clean && make mrproper && rm -rf out
+          # make -j$(nproc --all) O=out mojito_defconfig
+          # make -j$(nproc --all) CC="ccache clang" O=out CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-eabi- CROSS_COMPILE=aarch64-elf- AR=llvm-ar AS=llvm-as NM=llvm-nm STRIP=llvm-strip OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump OBJSIZE=llvm-size READELF=llvm-readelf HOSTCC=clang HOSTCXX=clang++ HOSTAR=llvm-ar
           # 1. Setup Environment Variables (mimicking BoardConfig.mk)
           export PATH=~/toolchains/clang/bin:$PATH
           export ARCH=arm64
@@ -119,23 +139,17 @@ jobs:
           # Flags found in kernel.mk
           export LLVM=1
           export LLVM_IAS=1
-
-          export KBUILD_BUILD_HOST=raikiri
-          export KBUILD_BUILD_USER=magus
           
           # 2. Clean
           rm -rf out && mkdir -p out
-
           # 3. Build Base Config (TARGET_KERNEL_CONFIG)
           echo "--> Generating Base Config: vendor/samsung/sm7125_defconfig"
           make O=out vendor/samsung/sm7125_defconfig
-
           # 4. Merge Fragment (The 'kernel.mk' Logic)
           echo "--> Merging Fragment: arch/arm64/configs/vendor/samsung/gta4xlve.config"
              # This is the exact script Lineage uses to merge configs
              scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/vendor/samsung/gta4xlve.config
              make O=out olddefconfig
-
           # 5. Compile (KERNEL_MAKE_CMD)
           # For devices with CONFIG_BUILD_ARM64_DT_OVERLAY=y (overlay mode):
           # - Build Image.gz (not Image.gz-dtb) to avoid dtbs dependency
@@ -158,7 +172,6 @@ jobs:
             tail -100 build.log
             exit $BUILD_STATUS
           fi
-
       # -----------------------------------------------------------------------
       # PACKAGING: AnyKernel3
       # -----------------------------------------------------------------------
@@ -220,7 +233,6 @@ jobs:
           zip -r9 $GITHUB_WORKSPACE/$ZIPNAME *
           echo "✓ Created $ZIPNAME"
           echo "ZIPNAME=$ZIPNAME" >> $GITHUB_ENV
-
       - name: Upload Flashable ZIP
         uses: actions/upload-artifact@v7
         with:
