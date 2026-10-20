@@ -134,7 +134,7 @@ jobs:
           # export PATH=~/toolchains/clang/bin:${{ env.GCC64_DIR }}/bin/:${{ env.GCC32_DIR }}/bin/:/usr/bin:$PATH
           export PATH=${{ env.GCC64_DIR }}/bin/:${{ env.GCC32_DIR }}/bin/:/usr/bin:$PATH
           # sed -i 's/CONFIG_LOCALVERSION="-PixelExperience"/CONFIG_LOCALVERSION="-最強"/g' arch/arm64/configs/mojito_defconfig
-          # make clean && make mrproper && rm -rf out
+          make clean && make mrproper && rm -rf out
           # make -j$(nproc --all) O=out mojito_defconfig
           # make -j$(nproc --all) CC="ccache clang" O=out CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-eabi- CROSS_COMPILE=aarch64-elf- AR=llvm-ar AS=llvm-as NM=llvm-nm STRIP=llvm-strip OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump OBJSIZE=llvm-size READELF=llvm-readelf HOSTCC=clang HOSTCXX=clang++ HOSTAR=llvm-ar
           # 1. Setup Environment Variables (mimicking BoardConfig.mk)
