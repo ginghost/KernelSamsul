@@ -87,6 +87,7 @@ enum msm_gpio_wake {
 /* API to write to mpm_wakeup registers */
 int msm_gpio_mpm_wake_set(unsigned int gpio, bool enable);
 enum msm_gpio_wake msm_gpio_mpm_wake_get(unsigned int gpio);
+bool msm_gpio_is_valid(int gpionum);
 static bool __msm_gpio_is_dir_conn_needed(unsigned int gpio);
 
 /**
