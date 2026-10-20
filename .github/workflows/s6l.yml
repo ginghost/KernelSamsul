@@ -18,8 +18,19 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 1
-
+      
+      # -----------------------------------------------------------------------
+      # CACHING: Saves time by not re-downloading Clang every run
+      # -----------------------------------------------------------------------
+      - name: Cache Proton Clang
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains/clang
+          key: ${{ runner.os }}-proton-clang-v1
+          
       - name: Setup Clang
+        if: steps.cache-clang.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/toolchains
           echo "Cloning Clang..."
