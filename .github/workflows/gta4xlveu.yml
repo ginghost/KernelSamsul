@@ -164,7 +164,7 @@ jobs:
 
           rm -rf repack && mkdir repack
           cd repack
-          ../magiskboot unpack ../KernelSamsul/boot.img
+          ../magiskboot unpack ../boot.img
 
           # Fail fast if dtb not present
           if [ ! -f dtb ]; then
@@ -310,7 +310,7 @@ jobs:
           cp ../out/arch/arm64/boot/Image kernel
           cp ../out/arch/arm64/boot/dts/qcom/atoll.dtb dtb
 
-          ../magiskboot repack ../KernelSamsul/boot.img ../boot-new.img
+          ../magiskboot repack ../boot.img ../boot-new.img
           cd ..
 
           mkdir -p dist
