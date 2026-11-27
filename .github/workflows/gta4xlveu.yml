@@ -19,7 +19,7 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-    - name: Restore only collided case-sensitive files
+      - name: Restore only collided case-sensitive files
         run: |
           cd "$GITHUB_WORKSPACE"
           FILES=(
