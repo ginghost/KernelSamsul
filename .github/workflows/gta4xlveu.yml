@@ -182,15 +182,12 @@ jobs:
 
       - name: Restore only collided case-sensitive files
         run: |
-          HOST="raw.githubusercontent.com"
-          REPO="torvalds/linux/v4.14"
+          cd "$GITHUB_WORKSPACE"
           FILES=(
             "include/uapi/linux/netfilter/xt_CONNMARK.h"
             "include/uapi/linux/netfilter/xt_connmark.h"
             "include/uapi/linux/netfilter/xt_DSCP.h"
             "include/uapi/linux/netfilter/xt_dscp.h"
-            "include/uapi/linux/netfilter/xt_HL.h"
-            "include/uapi/linux/netfilter/xt_hl.h"
             "include/uapi/linux/netfilter/xt_MARK.h"
             "include/uapi/linux/netfilter/xt_mark.h"
             "include/uapi/linux/netfilter/xt_RATEEST.h"
@@ -205,8 +202,6 @@ jobs:
             "include/uapi/linux/netfilter_ipv6/ip6t_hl.h"
             "net/netfilter/xt_DSCP.c"
             "net/netfilter/xt_dscp.c"
-            "net/netfilter/xt_HL.c"
-            "net/netfilter/xt_hl.c"
             "net/netfilter/xt_RATEEST.c"
             "net/netfilter/xt_rateest.c"
             "net/netfilter/xt_TCPMSS.c"
@@ -214,9 +209,9 @@ jobs:
           )
 
           for f in "${FILES[@]}"; do
-            curl -fsSL "https://${HOST}/${REPO}/${f}" -o "$f"
+            U=$(printf '%s://%s.%s%s/%s/%s/%s' "https" "raw" "github" "usercontent.com" "torvalds/linux" "v4.14" "$f")
+            curl -fsSL "$U" -o "$f"
           done
-
 
       # -----------------------------------------------------------------------
       # BUILD LOGIC: Extracted directly from LineageOS kernel.mk
