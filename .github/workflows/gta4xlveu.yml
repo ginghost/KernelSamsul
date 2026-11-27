@@ -379,7 +379,7 @@ jobs:
           cd $GITHUB_WORKSPACE/repack
 
           cp ../out/arch/arm64/boot/Image kernel
-          cp ../out/arch/arm64/boot/dts/qcom/atoll.dtb dtb
+          cp ../out/arch/arm64/boot/dts/qcom/atoll-ab.dtb dtb
 
           ../magiskboot repack ../boot.img ../boot-new.img
           cd ..
