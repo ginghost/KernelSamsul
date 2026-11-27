@@ -124,7 +124,7 @@ jobs:
           device.name3=SM-P613
           device.name4=gta4xlveu
           device.name5=SM-P619
-          supported.versions=11-16
+          supported.versions=11-17
           supported.patchlevels=
           '; } # end properties
 
@@ -145,6 +145,12 @@ jobs:
 
           ## AnyKernel boot install
           split_boot; # use split_boot to extract ramdisk and kernel
+
+          patch_cmdline "androidboot.verifiedbootstate" "androidboot.verifiedbootstate=green";
+          patch_cmdline "androidboot.flash.locked" "androidboot.flash.locked=1";
+          patch_cmdline "androidboot.vbmeta.device_state" "androidboot.vbmeta.device_state=locked";
+          patch_cmdline "androidboot.warranty_bit" "androidboot.warranty_bit=0";
+          patch_cmdline "androidboot.fmp_config" "androidboot.fmp_config=1";
 
           # Install kernel image
           flash_boot;
@@ -173,6 +179,91 @@ jobs:
           fi
           echo "✓ boot.img unpacked, dtb present"
           cd ..
+
+      - name: Fix collided netfilter headers
+        run: |
+          python3 - << 'EOF'
+          import os
+
+          files = {
+              "include/uapi/linux/netfilter": [
+                  ("xt_MARK.h", "xt_mark.h", """
+          struct xt_mark_tginfo2 { __u32 mark, mask; };
+          struct xt_mark_mtinfo1 { __u32 mark, mask; __u8 invert; };
+          """),
+                  ("xt_CONNMARK.h", "xt_connmark.h", """
+          enum { XT_CONNMARK_SET = 0, XT_CONNMARK_SAVE, XT_CONNMARK_RESTORE };
+          enum { D_SHIFT_LEFT = 0, D_SHIFT_RIGHT };
+          struct xt_connmark_tginfo1 { __u32 ctmark, ctmask, nfmask; __u8 mode; };
+          struct xt_connmark_tginfo2 { __u32 ctmark, ctmask, nfmask; __u8 shift_dir, shift_bits, mode; };
+          struct xt_connmark_mtinfo1 { __u32 mark, mask; __u8 invert; };
+          """),
+                  ("xt_DSCP.h", "xt_dscp.h", """
+          #define XT_DSCP_MASK 0xfc
+          #define XT_DSCP_SHIFT 2
+          #define XT_DSCP_MAX 0x3f
+          struct xt_DSCP_info { __u8 dscp; };
+          struct xt_tos_target_info { __u8 tos_value, tos_mask; };
+          struct xt_dscp_info { __u8 dscp; __u8 invert; };
+          struct xt_tos_match_info { __u8 tos_mask, tos_value; __u8 invert; };
+          """),
+                  ("xt_HL.h", "xt_hl.h", """
+          enum { XT_HL_SET = 0, XT_HL_INC, XT_HL_DEC };
+          struct xt_HL_info { __u8 mode; __u8 hop_limit; };
+          enum { XT_HL_EQ = 0, XT_HL_NE, XT_HL_LT, XT_HL_GT };
+          struct xt_hl_info { __u8 mode; __u8 hop_limit; };
+          """),
+                  ("xt_RATEEST.h", "xt_rateest.h", """
+          struct xt_rateest_target_info { char name[IFNAMSIZ]; __s8 interval; __u8 ewma_log; struct xt_rateest *est __attribute__((aligned(8))); };
+          enum { XT_RATEEST_MATCH_INVERT = 1<<0, XT_RATEEST_MATCH_ABS = 1<<1, XT_RATEEST_MATCH_REL = 1<<2, XT_RATEEST_MATCH_DELTA = 1<<3, XT_RATEEST_MATCH_BPS = 1<<4, XT_RATEEST_MATCH_PPS = 1<<5 };
+          enum { XT_RATEEST_MATCH_NONE, XT_RATEEST_MATCH_EQ, XT_RATEEST_MATCH_LT, XT_RATEEST_MATCH_GT };
+          struct xt_rateest_match_info { char name1[IFNAMSIZ]; char name2[IFNAMSIZ]; __u16 flags; __u16 mode; __u32 bps1; __u32 pps1; __u32 bps2; __u32 pps2; struct xt_rateest *est1 __attribute__((aligned(8))); struct xt_rateest *est2 __attribute__((aligned(8))); };
+          """),
+                  ("xt_TCPMSS.h", "xt_tcpmss.h", """
+          #define XT_TCPMSS_CLAMP_PMTU 0xffff
+          struct xt_tcpmss_info { __u16 mss; };
+          struct xt_tcpmss_match_info { __u16 mss_min, mss_max; __u8 invert; };
+          """),
+              ],
+              "include/uapi/linux/netfilter_ipv4": [
+                  ("ipt_ECN.h", "ipt_ecn.h", """
+          #define IPT_ECN_IP_MASK (~IPT_ECN_OP_MASK)
+          #define IPT_ECN_OP_SET_IP 0x01
+          #define IPT_ECN_OP_SET_ECE 0x10
+          #define IPT_ECN_OP_SET_CWR 0x20
+          #define IPT_ECN_OP_MASK 0xce
+          struct ipt_ECN_info { __u8 operation; __u8 ip_ect; union { struct { __u8 ece:1, cwr:1; } tcp; } proto; };
+          #define IPT_ECN_OP_MATCH_IP 0x01
+          #define IPT_ECN_OP_MATCH_ECE 0x10
+          #define IPT_ECN_OP_MATCH_CWR 0x20
+          #define IPT_ECN_OP_MATCH_MASK 0xce
+          struct ipt_ecn_info { __u8 operation; __u8 invert; __u8 ip_ect; union { struct { __u8 ece:1, cwr:1; } tcp; } proto; };
+          """),
+                  ("ipt_TTL.h", "ipt_ttl.h", """
+          enum { IPT_TTL_SET = 0, IPT_TTL_INC, IPT_TTL_DEC };
+          struct ipt_TTL_info { __u8 mode; __u8 ttl; };
+          enum { IPT_TTL_EQ = 0, IPT_TTL_NE, IPT_TTL_LT, IPT_TTL_GT };
+          struct ipt_ttl_info { __u8 mode; __u8 ttl; };
+          """),
+              ],
+              "include/uapi/linux/netfilter_ipv6": [
+                  ("ip6t_HL.h", "ip6t_hl.h", """
+          enum { IP6T_HL_SET = 0, IP6T_HL_INC, IP6T_HL_DEC };
+          struct ip6t_HL_info { __u8 mode; __u8 hop_limit; };
+          enum { IP6T_HL_EQ = 0, IP6T_HL_NE, IP6T_HL_LT, IP6T_HL_GT };
+          struct ip6t_hl_info { __u8 mode; __u8 hop_limit; };
+          """),
+              ],
+          }
+
+          for base, pairs in files.items():
+              if not os.path.isdir(base):
+                  continue
+              for upper, lower, body in pairs:
+                  content = f"#pragma once\n#include <linux/types.h>\n#include <linux/if.h>\n{body}\n"
+                  open(os.path.join(base, upper), "w").write(content)
+                  open(os.path.join(base, lower), "w").write(content)
+          EOF
 
       # -----------------------------------------------------------------------
       # BUILD LOGIC: Extracted directly from LineageOS kernel.mk
@@ -275,7 +366,7 @@ jobs:
           ## Device Compatibility
           - Samsung Galaxy Tab S6 Lite 2022 Wi-Fi & LTE (SM-P613/SM-P619), Galaxy A52 4G (SM-A525F), Galaxy A72 4G (SM-A725F)
           - Models: gta4xlve, gta4xlvewifi, a52q, a72q
-          - Android 11-16 / LineageOS 18-23
+          - Android 11-17
 
           ## Credits
           - @IamKavy47 for the script
