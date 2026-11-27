@@ -150,6 +150,29 @@ jobs:
           EOF
           chmod +x anykernel.sh
       # -----------------------------------------------------------------------
+      # EARLY CHECK: unpack boot.img to fail fast if dtb missing
+      # -----------------------------------------------------------------------
+      - name: Prepare magiskboot & unpack boot.img (early)
+        run: |
+          cd $GITHUB_WORKSPACE
+          curl -fsSL "https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk" -o magisk.apk
+          unzip -o -q -j magisk.apk 'lib/x86_64/libmagiskboot.so'
+          mv libmagiskboot.so magiskboot
+          chmod +x magiskboot
+
+          rm -rf repack && mkdir repack
+          cd repack
+          ../magiskboot unpack ../KernelSamsul/boot.img
+
+          # Fail fast if dtb not present
+          if [ ! -f dtb ]; then
+            echo "ERROR: dtb not found in boot.img"
+            exit 1
+          fi
+          echo "✓ boot.img unpacked, dtb present"
+          cd ..
+
+      # -----------------------------------------------------------------------
       # BUILD LOGIC: Extracted directly from LineageOS kernel.mk
       # -----------------------------------------------------------------------
       - name: Compile Kernel
@@ -190,7 +213,10 @@ jobs:
              # This is the exact script Lineage uses to merge configs
              scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/vendor/samsung/gta4xlve.config
              make O=out olddefconfig
-          # 5. Compile (KERNEL_MAKE_CMD)
+          # 4b. Validate Device Tree (catch DTS syntax errors early)
+           echo "--> Validating Device Tree (dtbs)..."
+           make O=out dtbs
+           # 5. Compile (KERNEL_MAKE_CMD)
           # For devices with CONFIG_BUILD_ARM64_DT_OVERLAY=y (overlay mode):
           # - Build Image.gz (not Image.gz-dtb) to avoid dtbs dependency
           # - Image.gz-dtb depends on 'dtbs' target which tries to build overlays
@@ -200,7 +226,7 @@ jobs:
           echo "--> Building kernel..."
           echo "--> Compiling Image.gz..."
           set -o pipefail
-          make O=out -j$(nproc) CC="ccache clang" Image.gz 2>&1 | tee build.log
+          make O=out -j$(nproc) CC="ccache clang" Image Image.gz 2>&1 | tee build.log
           echo "========== CCACHE STATISTICS =========="
           ccache -s
           BUILD_STATUS=$?
@@ -275,7 +301,28 @@ jobs:
           zip -r9 $GITHUB_WORKSPACE/$ZIPNAME *
           echo "✓ Created $ZIPNAME"
           echo "ZIPNAME=$ZIPNAME" >> $GITHUB_ENV
-      - name: Upload Flashable ZIP
+      - name: Repack boot.img with magiskboot (kernel + DTB)
+         run: |
+           cd $GITHUB_WORKSPACE/repack
+
+           cp ../out/arch/arm64/boot/Image kernel
+           cp ../out/arch/arm64/boot/dts/qcom/atoll.dtb dtb
+
+           ../magiskboot repack ../KernelSamsul/boot.img ../boot-new.img
+           cd ..
+
+           mkdir -p dist
+           mv repack/boot-new.img dist/boot-new.img
+           echo "✓ Repacked boot-new.img"
+
+       - name: Upload Repacked boot.img
+         uses: actions/upload-artifact@v7
+         with:
+           name: boot-new-img
+           path: dist/boot-new.img
+           archive: false
+
+       - name: Upload Flashable ZIP
         uses: actions/upload-artifact@v7
         with:
           path: ${{ env.ZIPNAME }}
