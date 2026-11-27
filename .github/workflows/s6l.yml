@@ -302,27 +302,27 @@ jobs:
           echo "✓ Created $ZIPNAME"
           echo "ZIPNAME=$ZIPNAME" >> $GITHUB_ENV
       - name: Repack boot.img with magiskboot (kernel + DTB)
-         run: |
-           cd $GITHUB_WORKSPACE/repack
+        run: |
+          cd $GITHUB_WORKSPACE/repack
 
-           cp ../out/arch/arm64/boot/Image kernel
-           cp ../out/arch/arm64/boot/dts/qcom/atoll.dtb dtb
+          cp ../out/arch/arm64/boot/Image kernel
+          cp ../out/arch/arm64/boot/dts/qcom/atoll.dtb dtb
 
-           ../magiskboot repack ../KernelSamsul/boot.img ../boot-new.img
-           cd ..
+          ../magiskboot repack ../KernelSamsul/boot.img ../boot-new.img
+          cd ..
 
-           mkdir -p dist
-           mv repack/boot-new.img dist/boot-new.img
-           echo "✓ Repacked boot-new.img"
+          mkdir -p dist
+          mv repack/boot-new.img dist/boot-new.img
+          echo "✓ Repacked boot-new.img"
 
-       - name: Upload Repacked boot.img
-         uses: actions/upload-artifact@v7
-         with:
-           name: boot-new-img
-           path: dist/boot-new.img
-           archive: false
+      - name: Upload Repacked boot.img
+        uses: actions/upload-artifact@v7
+        with:
+          name: boot-new-img
+          path: dist/boot-new.img
+          archive: false
 
-       - name: Upload Flashable ZIP
+      - name: Upload Flashable ZIP
         uses: actions/upload-artifact@v7
         with:
           path: ${{ env.ZIPNAME }}
