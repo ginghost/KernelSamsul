@@ -10,6 +10,7 @@
 # Normal rules (sorted alphabetically)
 #
 .*
+*.DS_Store
 *.a
 *.bz2
 *.c.[012]*.*
