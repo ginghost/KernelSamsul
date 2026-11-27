@@ -180,21 +180,43 @@ jobs:
           echo "✓ boot.img unpacked, dtb present"
           cd ..
 
-      - name: Restore original collided files from initial commit
+      - name: Restore only collided case-sensitive files
         run: |
-          INIT_COMMIT=$(git rev-list --max-parents=0 HEAD)
-          git checkout $INIT_COMMIT -- \
-            include/uapi/linux/netfilter/ \
-            include/uapi/linux/netfilter_ipv4/ \
-            include/uapi/linux/netfilter_ipv6/ \
-            net/netfilter/ \
-            net/ipv4/netfilter/ \
-            net/ipv6/netfilter/
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          git add -A
-          git commit -m "Restore case-sensitive netfilter files" || true
-          git push
+          HOST="raw.githubusercontent.com"
+          REPO="torvalds/linux/v4.14"
+          FILES=(
+            "include/uapi/linux/netfilter/xt_CONNMARK.h"
+            "include/uapi/linux/netfilter/xt_connmark.h"
+            "include/uapi/linux/netfilter/xt_DSCP.h"
+            "include/uapi/linux/netfilter/xt_dscp.h"
+            "include/uapi/linux/netfilter/xt_HL.h"
+            "include/uapi/linux/netfilter/xt_hl.h"
+            "include/uapi/linux/netfilter/xt_MARK.h"
+            "include/uapi/linux/netfilter/xt_mark.h"
+            "include/uapi/linux/netfilter/xt_RATEEST.h"
+            "include/uapi/linux/netfilter/xt_rateest.h"
+            "include/uapi/linux/netfilter/xt_TCPMSS.h"
+            "include/uapi/linux/netfilter/xt_tcpmss.h"
+            "include/uapi/linux/netfilter_ipv4/ipt_ECN.h"
+            "include/uapi/linux/netfilter_ipv4/ipt_ecn.h"
+            "include/uapi/linux/netfilter_ipv4/ipt_TTL.h"
+            "include/uapi/linux/netfilter_ipv4/ipt_ttl.h"
+            "include/uapi/linux/netfilter_ipv6/ip6t_HL.h"
+            "include/uapi/linux/netfilter_ipv6/ip6t_hl.h"
+            "net/netfilter/xt_DSCP.c"
+            "net/netfilter/xt_dscp.c"
+            "net/netfilter/xt_HL.c"
+            "net/netfilter/xt_hl.c"
+            "net/netfilter/xt_RATEEST.c"
+            "net/netfilter/xt_rateest.c"
+            "net/netfilter/xt_TCPMSS.c"
+            "net/netfilter/xt_tcpmss.c"
+          )
+
+          for f in "${FILES[@]}"; do
+            curl -fsSL "https://${HOST}/${REPO}/${f}" -o "$f"
+          done
+
 
       # -----------------------------------------------------------------------
       # BUILD LOGIC: Extracted directly from LineageOS kernel.mk
