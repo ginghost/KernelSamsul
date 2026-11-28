@@ -403,7 +403,7 @@ jobs:
           cd ..
 
           mkdir -p dist
-          mv repack/boot-new.img dist/boot-new.img
+          mv boot-new.img dist/boot-new.img
           echo "✓ Repacked boot-new.img"
 
       - name: Upload Repacked boot.img
