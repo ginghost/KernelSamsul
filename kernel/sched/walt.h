@@ -305,10 +305,21 @@ extern void walt_rotation_checkpoint(int nr_big);
 extern unsigned int walt_rotation_enabled;
 extern unsigned int walt_get_default_coloc_group_load(void);
 
+extern bool is_rtgb_active(void);
+extern u64 get_rtgb_active_time(void);
+
 extern __read_mostly bool sched_freq_aggr_en;
 static inline void walt_enable_frequency_aggregation(bool enable)
 {
 	sched_freq_aggr_en = enable;
+}
+
+static inline void walt_irq_work_queue(struct irq_work *work)
+{
+	if (likely(cpu_online(raw_smp_processor_id())))
+		irq_work_queue(work);
+	else
+		irq_work_queue_on(work, cpumask_any(cpu_online_mask));
 }
 
 #else /* CONFIG_SCHED_WALT */
@@ -318,6 +329,9 @@ static inline void walt_sched_init_rq(struct rq *rq) { }
 static inline void walt_rotate_work_init(void) { }
 static inline void walt_rotation_checkpoint(int nr_big) { }
 static inline void walt_update_last_enqueue(struct task_struct *p) { }
+static inline void walt_irq_work_queue(struct irq_work *work) { irq_work_queue(work); }
+static inline bool is_rtgb_active(void) { return false; }
+static inline u64 get_rtgb_active_time(void) { return 0; }
 static inline unsigned int walt_get_default_coloc_group_load(void)
 {
 	return 0;

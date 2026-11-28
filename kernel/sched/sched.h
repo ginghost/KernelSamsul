@@ -2067,6 +2067,7 @@ struct sched_walt_cpu_load {
 	unsigned long prev_window_util;
 	unsigned long nl;
 	unsigned long pl;
+	bool rtgb_active;
 	u64 ws;
 };
 
@@ -2087,10 +2088,26 @@ static inline unsigned long cpu_util_cum(int cpu, int delta)
 }
 
 
+static inline unsigned long cpu_util_rt(int cpu)
+{
+	struct rt_rq *rt_rq = &(cpu_rq(cpu)->rt);
+
+	return rt_rq->avg.util_avg;
+}
+
 #ifdef CONFIG_SCHED_WALT
+extern bool is_rtgb_active(void);
 u64 freq_policy_load(struct rq *rq);
 
 extern u64 walt_load_reported_window;
+
+extern unsigned long stune_util(int cpu, unsigned long other_util,
+			struct sched_walt_cpu_load *walt_load);
+
+static inline unsigned long cpu_bw_dl(struct rq *rq)
+{
+	return (rq->dl.running_bw * SCHED_CAPACITY_SCALE) >> BW_SHIFT;
+}
 
 static inline unsigned long
 cpu_util_freq_walt(int cpu, struct sched_walt_cpu_load *walt_load)
@@ -2125,6 +2142,7 @@ cpu_util_freq_walt(int cpu, struct sched_walt_cpu_load *walt_load)
 		walt_load->prev_window_util = util;
 		walt_load->nl = nl;
 		walt_load->pl = pl;
+		walt_load->rtgb_active = is_rtgb_active();
 		walt_load->ws = walt_load_reported_window;
 	}
 
@@ -2138,13 +2156,6 @@ cpu_util_freq(int cpu, struct sched_walt_cpu_load *walt_load)
 }
 
 #else
-
-static inline unsigned long cpu_util_rt(int cpu)
-{
-	struct rt_rq *rt_rq = &(cpu_rq(cpu)->rt);
-
-	return rt_rq->avg.util_avg;
-}
 
 static inline unsigned long
 cpu_util_freq(int cpu, struct sched_walt_cpu_load *walt_load)

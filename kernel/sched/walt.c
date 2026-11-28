@@ -3270,6 +3270,29 @@ void walt_irq_work(struct irq_work *irq_work)
 		core_ctl_check(this_rq()->window_start);
 }
 
+bool is_rtgb_active(void)
+{
+	struct related_thread_group *grp;
+
+	grp = lookup_related_thread_group(DEFAULT_CGROUP_COLOC_ID);
+	return grp && grp->preferred_cluster &&
+		!is_min_capacity_cluster(grp->preferred_cluster);
+}
+
+u64 get_rtgb_active_time(void)
+{
+	return 0;
+}
+
+unsigned long
+stune_util(int cpu, unsigned long other_util,
+		struct sched_walt_cpu_load *walt_load)
+{
+	unsigned long util = min_t(unsigned long, SCHED_CAPACITY_SCALE,
+				   cpu_util_freq(cpu, walt_load) + other_util);
+	return util;
+}
+
 void walt_rotation_checkpoint(int nr_big)
 {
 	if (!hmp_capable())
