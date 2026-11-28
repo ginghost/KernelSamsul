@@ -25,6 +25,7 @@
 #include <linux/clk-provider.h>
 #include <linux/cpu.h>
 #include <linux/platform_device.h>
+#include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/pm_opp.h>
 #include <linux/interrupt.h>
@@ -47,6 +48,7 @@
 #define XO_RATE				19200000UL
 #define OSM_TABLE_SIZE			40
 #define OSM_TABLE_REDUCED_SIZE		12
+#define OSM_MAX_SKIP_FREQS		32
 #define SINGLE_CORE_COUNT		1
 #define CORE_COUNT_VAL(val)		((val & GENMASK(18, 16)) >> 16)
 
@@ -87,6 +89,8 @@ struct clk_osm {
 	u32 prev_cycle_counter;
 	unsigned long rate;
 	cpumask_t related_cpus;
+	u32 skip_freqs[OSM_MAX_SKIP_FREQS];
+	u32 num_skip_freqs;
 };
 
 static bool is_sdmshrike;
@@ -98,6 +102,18 @@ static bool is_atoll;
 static inline struct clk_osm *to_clk_osm(struct clk_hw *_hw)
 {
 	return container_of(_hw, struct clk_osm, hw);
+}
+
+static bool osm_freq_is_skipped(struct clk_osm *c, u32 freq_khz)
+{
+	u32 i;
+
+	for (i = 0; i < c->num_skip_freqs; i++) {
+		if (freq_khz == c->skip_freqs[i])
+			return true;
+	}
+
+	return false;
 }
 
 static inline void clk_osm_write_reg(struct clk_osm *c, u32 val, u32 offset)
@@ -631,16 +647,26 @@ osm_cpufreq_fast_switch(struct cpufreq_policy *policy, unsigned int target_freq)
 static unsigned int osm_cpufreq_get(unsigned int cpu)
 {
 	struct cpufreq_policy *policy = cpufreq_cpu_get_raw(cpu);
-	struct clk_osm *c;
+	struct clk_hw *p_hw;
+	struct clk_osm *c, *parent;
 	u32 index;
 
 	if (!policy)
 		return 0;
 
 	c = policy->driver_data;
+	p_hw = clk_hw_get_parent(&c->hw);
+	if (!p_hw)
+		return 0;
+
+	parent = to_clk_osm(p_hw);
 	index = clk_osm_read_reg(c,
 			DCVS_PERF_STATE_DESIRED_REG(c->core_num));
-	return policy->freq_table[index].frequency;
+	if (index >= parent->num_entries)
+		return 0;
+
+	/* driver_data keeps the real frequency even for invalid entries */
+	return policy->freq_table[index].driver_data;
 }
 
 static int osm_cpufreq_cpu_init(struct cpufreq_policy *policy)
@@ -649,7 +675,8 @@ static int osm_cpufreq_cpu_init(struct cpufreq_policy *policy)
 	struct clk_osm *c, *parent;
 	struct clk_hw *p_hw;
 	int ret;
-	unsigned int i;
+	unsigned int i, j;
+	u32 index;
 
 	c = osm_configure_policy(policy);
 	if (!c) {
@@ -703,6 +730,18 @@ static int osm_cpufreq_cpu_init(struct cpufreq_policy *policy)
 	}
 	table[i].frequency = CPUFREQ_TABLE_END;
 
+	/*
+	 * Hide the frequencies dropped by the freqbench energy model. Keep
+	 * their table slots so that the cpufreq index stays identical to the
+	 * OSM LUT index used by the hardware.
+	 */
+	for (j = 0; table[j].frequency != CPUFREQ_TABLE_END; j++) {
+		if (osm_freq_is_skipped(parent, table[j].driver_data)) {
+			table[j].frequency = CPUFREQ_ENTRY_INVALID;
+			table[j].flags = 0;
+		}
+	}
+
 	ret = cpufreq_table_validate_and_show(policy, table);
 	if (ret) {
 		pr_err("%s: invalid frequency table: %d\n", __func__, ret);
@@ -714,6 +753,48 @@ static int osm_cpufreq_cpu_init(struct cpufreq_policy *policy)
 	policy->driver_data = c;
 
 	cpumask_copy(policy->cpus, &c->related_cpus);
+
+	/*
+	 * The bootloader may have left the OSM at a frequency that is no
+	 * longer exposed. Move it to the closest valid entry so that the
+	 * initial frequency check and cpufreq_get() always see a valid rate.
+	 * Prefer rounding up to avoid dropping the boot frequency to the
+	 * minimum (e.g. when the bootloader was running at a removed boost
+	 * frequency).
+	 */
+	index = clk_osm_read_reg(c,
+			DCVS_PERF_STATE_DESIRED_REG(c->core_num));
+	if (index >= parent->num_entries ||
+	    table[index].frequency == CPUFREQ_ENTRY_INVALID ||
+	    table[index].frequency == CPUFREQ_TABLE_END) {
+		u32 start, target = parent->num_entries;
+
+		start = index < parent->num_entries ?
+					index : parent->num_entries - 1;
+
+		for (j = start; j < parent->num_entries; j++) {
+			if (table[j].frequency != CPUFREQ_ENTRY_INVALID &&
+			    table[j].frequency != CPUFREQ_TABLE_END) {
+				target = j;
+				break;
+			}
+		}
+
+		if (target == parent->num_entries) {
+			for (j = start; j > 0; j--) {
+				if (table[j - 1].frequency !=
+						CPUFREQ_ENTRY_INVALID &&
+				    table[j - 1].frequency !=
+						CPUFREQ_TABLE_END) {
+					target = j - 1;
+					break;
+				}
+			}
+		}
+
+		if (target < parent->num_entries)
+			osm_set_index(c, target, c->core_num);
+	}
 
 	return 0;
 
@@ -944,7 +1025,8 @@ static u64 clk_osm_get_cpu_cycle_counter(int cpu)
 
 static int clk_osm_read_lut(struct platform_device *pdev, struct clk_osm *c)
 {
-	u32 data, src, lval, i, j = c->osm_table_size;
+	unsigned long *rate_max;
+	u32 data, src, lval, i, j = c->osm_table_size, kept = 0;
 
 	for (i = 0; i < c->osm_table_size; i++) {
 		data = clk_osm_read_reg(c, FREQ_REG + i * OSM_REG_SIZE);
@@ -972,17 +1054,34 @@ static int clk_osm_read_lut(struct platform_device *pdev, struct clk_osm *c)
 			j = i;
 	}
 
-	osm_clks_init[c->cluster_num].rate_max = devm_kcalloc(&pdev->dev,
-						 j, sizeof(unsigned long),
-						       GFP_KERNEL);
-	if (!osm_clks_init[c->cluster_num].rate_max)
+	rate_max = devm_kcalloc(&pdev->dev, j, sizeof(*rate_max), GFP_KERNEL);
+	if (!rate_max)
 		return -ENOMEM;
 
-	for (i = 0; i < j; i++)
-		osm_clks_init[c->cluster_num].rate_max[i] =
-					c->osm_table[i].frequency;
+	/*
+	 * Drop frequencies excluded by the freqbench energy model from the
+	 * OPP/rate list. Keep osm_table[] intact because its index is the
+	 * OSM LUT index written directly to the hardware.
+	 */
+	for (i = 0; i < j; i++) {
+		if (osm_freq_is_skipped(c, c->osm_table[i].frequency / 1000))
+			continue;
 
-	c->num_entries = osm_clks_init[c->cluster_num].num_rate_max = j;
+		rate_max[kept++] = c->osm_table[i].frequency;
+	}
+
+	if (!kept) {
+		dev_warn(&pdev->dev,
+			 "All frequencies skipped for cluster %u, ignoring skip list\n",
+			 c->cluster_num);
+		for (i = 0; i < j; i++)
+			rate_max[i] = c->osm_table[i].frequency;
+		kept = j;
+	}
+
+	osm_clks_init[c->cluster_num].rate_max = rate_max;
+	c->num_entries = j;
+	osm_clks_init[c->cluster_num].num_rate_max = kept;
 	return 0;
 }
 
@@ -1114,6 +1213,37 @@ static void clk_cpu_osm_driver_sdmshrike_fixup(void)
 	clk_cpu_map[7] = &cpu7_perfcl_clk;
 }
 
+static int clk_osm_parse_skip_freqs(struct platform_device *pdev,
+				    struct clk_osm *c, const char *name)
+{
+	struct device_node *np = pdev->dev.of_node;
+	int count, ret;
+
+	count = of_property_count_u32_elems(np, name);
+	if (count < 0) {
+		if (count == -EINVAL)
+			return 0;
+
+		dev_err(&pdev->dev, "failed to count %s: %d\n", name, count);
+		return count;
+	}
+
+	if (count > (int)ARRAY_SIZE(c->skip_freqs)) {
+		dev_err(&pdev->dev, "%s has too many entries (%d)\n",
+			name, count);
+		return -EINVAL;
+	}
+
+	ret = of_property_read_u32_array(np, name, c->skip_freqs, count);
+	if (ret) {
+		dev_err(&pdev->dev, "failed to read %s: %d\n", name, ret);
+		return ret;
+	}
+
+	c->num_skip_freqs = count;
+	return 0;
+}
+
 static int clk_cpu_osm_driver_probe(struct platform_device *pdev)
 {
 	int rc = 0, i;
@@ -1166,6 +1296,16 @@ static int clk_cpu_osm_driver_probe(struct platform_device *pdev)
 				rc);
 		return rc;
 	}
+
+	rc = clk_osm_parse_skip_freqs(pdev, &pwrcl_clk,
+				      "qcom,skip-freq-khz-pwrcl");
+	if (rc)
+		return rc;
+
+	rc = clk_osm_parse_skip_freqs(pdev, &perfcl_clk,
+				      "qcom,skip-freq-khz-perfcl");
+	if (rc)
+		return rc;
 
 	/* Check if per-core DCVS is enabled/not */
 	val = clk_osm_read_reg(&pwrcl_clk, CORE_DCVS_CTRL);
