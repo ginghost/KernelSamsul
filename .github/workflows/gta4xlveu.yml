@@ -237,6 +237,10 @@ jobs:
           cd repack
           ../magiskboot unpack ../boot.img
 
+          echo "ISI BOOT/IMG"
+          pwd
+          ls -la
+
           # Fail fast if dtb not present
           if [ ! -f dtb ]; then
             echo "ERROR: dtb not found in boot.img"
@@ -374,13 +378,31 @@ jobs:
           zip -r9 $GITHUB_WORKSPACE/$ZIPNAME *
           echo "✓ Created $ZIPNAME"
           echo "ZIPNAME=$ZIPNAME" >> $GITHUB_ENV
+      
       - name: Repack boot.img with magiskboot (kernel + DTB)
         run: |
           cd $GITHUB_WORKSPACE/repack
 
-          cp ../out/arch/arm64/boot/Image kernel
-          cp ../out/arch/arm64/boot/dts/qcom/atoll-ab.dtb dtb
+          # 1. Copy kernel (gunakan Image.gz jika boot.img stok memakai gzip, atau Image)
+          cp ../out/arch/arm64/boot/Image.gz kernel
 
+          # 2. Gabungkan semua .dtb hasil build di qcom/ (menghindari salah tebak nama file atoll.dtb vs atoll-ab.dtb)
+          find ../out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > dtb
+
+          echo "DEBUG ISI DTB, cek apa muncul tabel core-cost0 / cluster-cost0 dengan angka-angka dari freqbench"
+          ../out/scripts/dtc/dtc -I dtb -O dts -o /tmp/check.dts dtb
+          grep -n -C 5 "energy-costs" /tmp/check.dts | head -n 40
+
+          # Pastikan file dtb tidak kosong (0 byte)
+          if [ ! -s dtb ]; then
+            echo "ERROR: Generated dtb is empty! Check make dtbs output:"
+            find ../out/arch/arm64/boot/dts -type f
+            exit 1
+          fi
+
+          echo "✓ DTB size: $(stat -c%s dtb) bytes"
+
+          # 3. Repack boot.img
           ../magiskboot repack ../boot.img ../boot-new.img
           cd ..
 
