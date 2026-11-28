@@ -640,7 +640,8 @@ static unsigned int osm_cpufreq_get(unsigned int cpu)
 	c = policy->driver_data;
 	index = clk_osm_read_reg(c,
 			DCVS_PERF_STATE_DESIRED_REG(c->core_num));
-	return policy->freq_table[index].frequency;
+	/* Return driver_data so skipped boot frequencies never return INVALID */
+	return policy->freq_table[index].driver_data;
 }
 
 static bool is_atoll_efficient_freq(u32 cluster_num, unsigned int freq_khz)
@@ -812,17 +813,22 @@ static int add_opp(struct clk_osm *c, struct device **device_list, int count)
 	u32 uv;
 	long rc;
 	int i, j = 0;
-	unsigned long min_rate = c->hw.init->rate_max[0];
-	unsigned long max_rate =
-			c->hw.init->rate_max[c->hw.init->num_rate_max - 1];
+	unsigned long min_rate = 0, max_rate = 0;
 
-	while (1) {
-		rate = c->hw.init->rate_max[j++];
-		if (!is_atoll_efficient_freq(c->cluster_num, rate / 1000)) {
-			if (rate == max_rate)
-				break;
+	for (i = 0; i < c->hw.init->num_rate_max; i++) {
+		unsigned long r = c->hw.init->rate_max[i];
+
+		if (!is_atoll_efficient_freq(c->cluster_num, r / 1000))
 			continue;
-		}
+		if (!min_rate)
+			min_rate = r;
+		max_rate = r;
+	}
+
+	for (j = 0; j < c->hw.init->num_rate_max; j++) {
+		rate = c->hw.init->rate_max[j];
+		if (!is_atoll_efficient_freq(c->cluster_num, rate / 1000))
+			continue;
 		uv = find_voltage(c, rate);
 		if (uv <= 0) {
 			pr_warn("No voltage for %lu.\n", rate);
@@ -837,12 +843,6 @@ static int add_opp(struct clk_osm *c, struct device **device_list, int count)
 			}
 		}
 
-		/*
-		 * Print the OPP pair for the lowest and highest frequency for
-		 * each device that we're populating. This is important since
-		 * this information will be used by thermal mitigation and the
-		 * scheduler.
-		 */
 		if (rate == min_rate) {
 			for (i = 0; i < count; i++) {
 				pr_info("Set OPP pair (%lu Hz, %d uv) on %s\n",
@@ -855,11 +855,7 @@ static int add_opp(struct clk_osm *c, struct device **device_list, int count)
 				pr_info("Set OPP pair (%lu Hz, %d uv) on %s\n",
 					rate, uv, dev_name(device_list[i]));
 			}
-			break;
 		}
-
-		if (min_rate == max_rate)
-			break;
 	}
 	return 0;
 }
