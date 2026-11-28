@@ -133,11 +133,14 @@ jobs:
         run: |
           mkdir -p ~/.cache/ccache
       
-          ccache --set-config=max_size=5G
+          ccache --set-config=max_size=10G
           ccache --set-config=compression=true
-      
+          ccache --set-config=base_dir="$GITHUB_WORKSPACE"
+          ccache --set-config=no_hash_dir=true
+          ccache --set-config=sloppiness="file_macro,locale,time_macros,include_file_mtime,include_file_ctime"
+
           echo "CCACHE_DIR=$HOME/.cache/ccache" >> $GITHUB_ENV
-      
+
           ccache -z
           ccache -p
       # -----------------------------------------------------------------------
