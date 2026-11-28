@@ -643,6 +643,44 @@ static unsigned int osm_cpufreq_get(unsigned int cpu)
 	return policy->freq_table[index].frequency;
 }
 
+static bool is_atoll_efficient_freq(u32 cluster_num, unsigned int freq_khz)
+{
+	if (!is_atoll)
+		return true;
+
+	if (cluster_num == 1) { /* pwrcl (CPU0-5) */
+		switch (freq_khz) {
+		case 1516800:
+		case 1612800:
+		case 1708800:
+		case 1804800:
+			return true;
+		default:
+			return false;
+		}
+	} else if (cluster_num == 2) { /* perfcl (CPU6-7) */
+		switch (freq_khz) {
+		case 825600:
+		case 979200:
+		case 1113600:
+		case 1267200:
+		case 1555200:
+		case 1708800:
+		case 1843200:
+		case 1900800:
+		case 1996800:
+		case 2112000:
+		case 2208000:
+		case 2323200:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	return true;
+}
+
 static int osm_cpufreq_cpu_init(struct cpufreq_policy *policy)
 {
 	struct cpufreq_frequency_table *table;
@@ -686,14 +724,18 @@ static int osm_cpufreq_cpu_init(struct cpufreq_policy *policy)
 			table[i].frequency = (XO_RATE * lval) / 1000;
 		table[i].driver_data = table[i].frequency;
 
-		if (core_count == SINGLE_CORE_COUNT)
+		if (core_count == SINGLE_CORE_COUNT ||
+		    !is_atoll_efficient_freq(parent->cluster_num,
+					     table[i].driver_data))
 			table[i].frequency = CPUFREQ_ENTRY_INVALID;
 
 		/* Two of the same frequencies means end of table */
 		if (i > 0 && table[i - 1].driver_data == table[i].driver_data) {
 			struct cpufreq_frequency_table *prev = &table[i - 1];
 
-			if (prev->frequency == CPUFREQ_ENTRY_INVALID) {
+			if (prev->frequency == CPUFREQ_ENTRY_INVALID &&
+			    is_atoll_efficient_freq(parent->cluster_num,
+						     prev->driver_data)) {
 				prev->flags = CPUFREQ_BOOST_FREQ;
 				prev->frequency = prev->driver_data;
 			}
@@ -776,6 +818,11 @@ static int add_opp(struct clk_osm *c, struct device **device_list, int count)
 
 	while (1) {
 		rate = c->hw.init->rate_max[j++];
+		if (!is_atoll_efficient_freq(c->cluster_num, rate / 1000)) {
+			if (rate == max_rate)
+				break;
+			continue;
+		}
 		uv = find_voltage(c, rate);
 		if (uv <= 0) {
 			pr_warn("No voltage for %lu.\n", rate);
