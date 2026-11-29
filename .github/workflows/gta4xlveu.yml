@@ -3,7 +3,7 @@ name: S6L GFxSGC DTB
 on:
   workflow_dispatch:
   push:
-    branches: [ "freqbench-walt-fix" ]
+    branches: [ "freqbench-walt-fix-alpha" ]
 
 jobs:
   build:
