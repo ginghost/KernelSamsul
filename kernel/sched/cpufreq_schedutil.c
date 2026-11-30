@@ -274,7 +274,6 @@ static unsigned int get_next_freq(struct sugov_policy *sg_policy,
 
 static unsigned long sugov_get_util(struct sugov_cpu *sg_cpu)
 {
-	struct rq *rq = cpu_rq(sg_cpu->cpu);
 	unsigned long max = arch_scale_cpu_capacity(NULL, sg_cpu->cpu);
 	unsigned long util;
 
@@ -795,7 +794,6 @@ static struct attribute *sugov_attrs[] = {
 	&pl.attr,
 	NULL
 };
-ATTRIBUTE_GROUPS(sugov);
 
 static void sugov_tunables_free(struct kobject *kobj)
 {
@@ -805,7 +803,7 @@ static void sugov_tunables_free(struct kobject *kobj)
 }
 
 static struct kobj_type sugov_tunables_ktype = {
-	.default_groups = sugov_groups,
+	.default_attrs = sugov_attrs,
 	.sysfs_ops = &governor_sysfs_ops,
 	.release = &sugov_tunables_free,
 };
