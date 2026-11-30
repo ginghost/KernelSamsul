@@ -13,11 +13,8 @@
 #include <linux/sched/cpufreq.h>
 #include <trace/events/power.h>
 #include <linux/sched/sysctl.h>
-#include "walt.h"
 #include <linux/cpufreq.h>
-#include <linux/kthread.h>
-#include <uapi/linux/sched/types.h>
-#include <linux/slab.h>
+#include "walt.h"
 
 struct waltgov_tunables {
 	struct gov_attr_set	attr_set;
@@ -97,8 +94,7 @@ static bool waltgov_should_update_freq(struct waltgov_policy *sg_policy, u64 tim
 {
 	s64 delta_ns;
 
-	if (sg_policy->policy->fast_switch_enabled &&
-	    !cpufreq_can_do_remote_dvfs(sg_policy->policy))
+	if (!cpufreq_can_do_remote_dvfs(sg_policy->policy))
 		return false;
 
 	if (unlikely(sg_policy->limits_changed)) {
@@ -114,7 +110,7 @@ static bool waltgov_should_update_freq(struct waltgov_policy *sg_policy, u64 tim
 static inline bool use_pelt(void)
 {
 #ifdef CONFIG_SCHED_WALT
-	return (!sysctl_sched_use_walt_cpu_util || walt_disabled);
+	return false;
 #else
 	return true;
 #endif
@@ -122,11 +118,7 @@ static inline bool use_pelt(void)
 
 static inline bool conservative_pl(void)
 {
-#ifdef CONFIG_SCHED_WALT
-	return sysctl_sched_conservative_pl;
-#else
 	return false;
-#endif
 }
 
 static bool waltgov_up_down_rate_limit(struct waltgov_policy *sg_policy, u64 time,
@@ -180,7 +172,7 @@ static void waltgov_track_cycles(struct waltgov_policy *sg_policy,
 	u64 delta_ns, cycles;
 	u64 next_ws = sg_policy->last_ws + sched_ravg_window;
 
-	if (unlikely(!sysctl_sched_use_walt_cpu_util))
+	if (use_pelt())
 		return;
 
 	upto = min(upto, next_ws);
@@ -199,7 +191,7 @@ static void waltgov_calc_avg_cap(struct waltgov_policy *sg_policy, u64 curr_ws,
 	u64 last_ws = sg_policy->last_ws;
 	unsigned int avg_freq;
 
-	if (unlikely(!sysctl_sched_use_walt_cpu_util))
+	if (use_pelt())
 		return;
 
 	BUG_ON(curr_ws < last_ws);
@@ -237,8 +229,10 @@ static void waltgov_fast_switch(struct waltgov_policy *sg_policy, u64 time,
 
 	policy->cur = next_freq;
 
-	for_each_cpu(cpu, policy->cpus)
-		trace_cpu_frequency(next_freq, cpu);
+	if (trace_cpu_frequency_enabled()) {
+		for_each_cpu(cpu, policy->cpus)
+			trace_cpu_frequency(next_freq, cpu);
+	}
 }
 
 static void waltgov_deferred_update(struct waltgov_policy *sg_policy, u64 time,
@@ -249,7 +243,7 @@ static void waltgov_deferred_update(struct waltgov_policy *sg_policy, u64 time,
 
 	if (use_pelt())
 		sg_policy->work_in_progress = true;
-	irq_work_queue(&sg_policy->irq_work);
+	walt_irq_work_queue(&sg_policy->irq_work);
 }
 
 #define TARGET_LOAD 80
@@ -265,8 +259,9 @@ static unsigned int get_next_freq(struct waltgov_policy *sg_policy,
 				policy->cpuinfo.max_freq : policy->cur;
 
 	raw_freq = freq;
-	freq = (freq + (freq >> 2)) * util / max;
-	trace_sugov_next_freq(policy->cpu, util, max, freq);
+	freq = map_util_freq(util, freq, max);
+	trace_waltgov_next_freq(policy->cpu, util, max, raw_freq, freq, policy->min, policy->max,
+				sg_policy->cached_raw_freq, sg_policy->need_freq_update);
 
 	if (freq == sg_policy->cached_raw_freq && !sg_policy->need_freq_update)
 		return sg_policy->next_freq;
@@ -280,13 +275,18 @@ static unsigned int get_next_freq(struct waltgov_policy *sg_policy,
 static unsigned long waltgov_get_util(struct waltgov_cpu *sg_cpu)
 {
 	struct rq *rq = cpu_rq(sg_cpu->cpu);
+
 	unsigned long max = arch_scale_cpu_capacity(NULL, sg_cpu->cpu);
 	unsigned long util;
 
 	sg_cpu->max = max;
+#ifdef CONFIG_SCHED_WALT
 	sg_cpu->bw_dl = cpu_bw_dl(rq);
+#else
+	sg_cpu->bw_dl = 0;
+#endif
 
-	util = boosted_cpu_util(sg_cpu->cpu, &sg_cpu->walt_load);
+	util = cpu_util_freq_walt(sg_cpu->cpu, &sg_cpu->walt_load);
 	return util;
 }
 
@@ -295,7 +295,6 @@ static bool waltgov_iowait_reset(struct waltgov_cpu *sg_cpu, u64 time,
 {
 	s64 delta_ns = time - sg_cpu->last_update;
 
-	/* Reset boost only if a tick has elapsed since last request */
 	if (delta_ns <= TICK_NSEC)
 		return false;
 
@@ -305,34 +304,28 @@ static bool waltgov_iowait_reset(struct waltgov_cpu *sg_cpu, u64 time,
 	return true;
 }
 
-
 static void waltgov_iowait_boost(struct waltgov_cpu *sg_cpu, u64 time,
 			       unsigned int flags)
 {
 	bool set_iowait_boost = flags & SCHED_CPUFREQ_IOWAIT;
 
-	/* Reset boost if the CPU appears to have been idle enough */
 	if (sg_cpu->iowait_boost &&
 	    waltgov_iowait_reset(sg_cpu, time, set_iowait_boost))
 		return;
 
-	/* Boost only tasks waking up after IO */
 	if (!set_iowait_boost)
 		return;
 
-	/* Ensure boost doubles only one time at each request */
 	if (sg_cpu->iowait_boost_pending)
 		return;
 	sg_cpu->iowait_boost_pending = true;
 
-	/* Double the boost at each request */
 	if (sg_cpu->iowait_boost) {
 		sg_cpu->iowait_boost =
 			min_t(unsigned int, sg_cpu->iowait_boost << 1, SCHED_CAPACITY_SCALE);
 		return;
 	}
 
-	/* First wakeup after IO: start with minimum boost */
 	sg_cpu->iowait_boost = sg_cpu->min;
 }
 
@@ -341,18 +334,13 @@ static unsigned long waltgov_iowait_apply(struct waltgov_cpu *sg_cpu, u64 time,
 {
 	unsigned long boost;
 
-	/* No boost currently required */
 	if (!sg_cpu->iowait_boost)
 		return util;
 
-	/* Reset boost if the CPU appears to have been idle enough */
 	if (waltgov_iowait_reset(sg_cpu, time, false))
 		return util;
 
 	if (!sg_cpu->iowait_boost_pending) {
-		/*
-		 * No boost pending; reduce the boost value.
-		 */
 		sg_cpu->iowait_boost >>= 1;
 		if (sg_cpu->iowait_boost < sg_cpu->min) {
 			sg_cpu->iowait_boost = 0;
@@ -362,10 +350,6 @@ static unsigned long waltgov_iowait_apply(struct waltgov_cpu *sg_cpu, u64 time,
 
 	sg_cpu->iowait_boost_pending = false;
 
-	/*
-	 * @util is already in capacity scale; convert iowait_boost
-	 * into the same scale so we can compare.
-	 */
 	boost = (sg_cpu->iowait_boost * max) >> SCHED_CAPACITY_SHIFT;
 	return max(boost, util);
 }
@@ -381,20 +365,9 @@ static bool waltgov_cpu_is_busy(struct waltgov_cpu *sg_cpu)
 }
 #else
 static inline bool waltgov_cpu_is_busy(struct waltgov_cpu *sg_cpu) { return false; }
-#endif /* CONFIG_NO_HZ_COMMON */
+#endif
 
-/* Tune for SM7125 aka Snapdragon 720G */
 #define NL_RATIO 68
-#define DEFAULT_CPU0_UP_RATE_LIMIT_US 1000
-#define DEFAULT_CPU6_UP_RATE_LIMIT_US 500
-#define DEFAULT_CPU0_DOWN_RATE_LIMIT_US 40000
-#define DEFAULT_CPU6_DOWN_RATE_LIMIT_US 20000
-#define DEFAULT_CPU0_HISPEED_FREQ 1248000
-#define DEFAULT_CPU6_HISPEED_FREQ 1708800
-#define DEFAULT_CPU0_HISPEED_LOAD 90
-#define DEFAULT_CPU6_HISPEED_LOAD 80
-#define DEFAULT_CPU0_RTG_BOOST_FREQ 1017600
-#define DEFAULT_CPU6_RTG_BOOST_FREQ 1267200
 static void waltgov_walt_adjust(struct waltgov_cpu *sg_cpu, unsigned long *util,
 			      unsigned long *max)
 {
@@ -406,7 +379,7 @@ static void waltgov_walt_adjust(struct waltgov_cpu *sg_cpu, unsigned long *util,
 	bool is_hiload;
 	unsigned long pl = sg_cpu->walt_load.pl;
 
-	if (unlikely(!sysctl_sched_use_walt_cpu_util))
+	if (use_pelt())
 		return;
 
 	if (is_rtg_boost)
@@ -429,14 +402,12 @@ static void waltgov_walt_adjust(struct waltgov_cpu *sg_cpu, unsigned long *util,
 	}
 }
 
-/*
- * Make waltgov_should_update_freq() ignore the rate limit when DL
- * has increased the utilization.
- */
 static inline void ignore_dl_rate_limit(struct waltgov_cpu *sg_cpu, struct waltgov_policy *sg_policy)
 {
+#ifdef CONFIG_SCHED_WALT
 	if (cpu_bw_dl(cpu_rq(sg_cpu->cpu)) > sg_cpu->bw_dl)
 		sg_policy->limits_changed = true;
+#endif
 }
 
 static inline unsigned long target_util(struct waltgov_policy *sg_policy,
@@ -469,11 +440,8 @@ static void waltgov_update_single(struct update_util_data *hook, u64 time,
 	if (!waltgov_should_update_freq(sg_policy, time))
 		return;
 
-	/* Limits may have changed, don't skip frequency update */
 	busy = use_pelt() && !sg_policy->need_freq_update &&
 		waltgov_cpu_is_busy(sg_cpu);
-
-	raw_spin_lock(&sg_policy->update_lock);
 
 	sg_cpu->util = util = waltgov_get_util(sg_cpu);
 	max = sg_cpu->max;
@@ -494,30 +462,27 @@ static void waltgov_update_single(struct update_util_data *hook, u64 time,
 	waltgov_calc_avg_cap(sg_policy, sg_cpu->walt_load.ws,
 			   sg_policy->policy->cur);
 
-	trace_sugov_util_update(sg_cpu->cpu, sg_cpu->util,
+	trace_waltgov_util_update(sg_cpu->cpu, sg_cpu->util,
 				sg_policy->avg_cap, max, sg_cpu->walt_load.nl,
 				sg_cpu->walt_load.pl,
 				sg_cpu->walt_load.rtgb_active, flags);
 
 	waltgov_walt_adjust(sg_cpu, &util, &max);
 	next_f = get_next_freq(sg_policy, util, max);
-	/*
-	 * Do not reduce the frequency if the CPU has not been idle
-	 * recently, as the reduction is likely to be premature then.
-	 */
+
 	if (busy && next_f < sg_policy->next_freq) {
 		next_f = sg_policy->next_freq;
 
-		/* Restore cached freq as next_freq has changed */
 		sg_policy->cached_raw_freq = sg_policy->prev_cached_raw_freq;
 	}
 
 	if (sg_policy->policy->fast_switch_enabled) {
 		waltgov_fast_switch(sg_policy, time, next_f);
 	} else {
+		raw_spin_lock(&sg_policy->update_lock);
 		waltgov_deferred_update(sg_policy, time, next_f);
+		raw_spin_unlock(&sg_policy->update_lock);
 	}
-	raw_spin_unlock(&sg_policy->update_lock);
 }
 
 static unsigned int waltgov_next_freq_shared(struct waltgov_cpu *sg_cpu, u64 time)
@@ -588,7 +553,7 @@ waltgov_update_shared(struct update_util_data *hook, u64 time, unsigned int flag
 			   sg_policy->policy->cur);
 	ignore_dl_rate_limit(sg_cpu, sg_policy);
 
-	trace_sugov_util_update(sg_cpu->cpu, sg_cpu->util, sg_policy->avg_cap,
+	trace_waltgov_util_update(sg_cpu->cpu, sg_cpu->util, sg_policy->avg_cap,
 				sg_cpu->max, sg_cpu->walt_load.nl,
 				sg_cpu->walt_load.pl,
 				sg_cpu->walt_load.rtgb_active, flags);
@@ -617,7 +582,7 @@ static void waltgov_work(struct kthread_work *work)
 	if (use_pelt())
 		sg_policy->work_in_progress = false;
 	waltgov_track_cycles(sg_policy, sg_policy->policy->cur,
-			   sched_ktime_clock());
+			   ktime_get_ns());
 	raw_spin_unlock_irqrestore(&sg_policy->update_lock, flags);
 
 	mutex_lock(&sg_policy->work_lock);
@@ -868,7 +833,6 @@ static int waltgov_kthread_create(struct waltgov_policy *sg_policy)
 	struct cpufreq_policy *policy = sg_policy->policy;
 	int ret;
 
-	/* kthread only required for slow path */
 	if (policy->fast_switch_enabled)
 		return 0;
 
@@ -890,11 +854,7 @@ static int waltgov_kthread_create(struct waltgov_policy *sg_policy)
 	}
 
 	sg_policy->thread = thread;
-
-	/* Kthread is bound to all CPUs by default */
-	if (!policy->dvfs_possible_from_any_cpu)
-		kthread_bind_mask(thread, policy->related_cpus);
-
+	kthread_bind_mask(thread, policy->related_cpus);
 	init_irq_work(&sg_policy->irq_work, waltgov_irq_work);
 	mutex_init(&sg_policy->work_lock);
 
@@ -905,7 +865,6 @@ static int waltgov_kthread_create(struct waltgov_policy *sg_policy)
 
 static void waltgov_kthread_stop(struct waltgov_policy *sg_policy)
 {
-	/* kthread only required for slow path */
 	if (sg_policy->policy->fast_switch_enabled)
 		return;
 
@@ -974,7 +933,6 @@ static void waltgov_tunables_restore(struct cpufreq_policy *policy)
 	tunables->hispeed_freq = cached->hispeed_freq;
 	tunables->up_rate_limit_us = cached->up_rate_limit_us;
 	tunables->down_rate_limit_us = cached->down_rate_limit_us;
-	update_min_rate_limit_ns(sg_policy);
 }
 
 static int waltgov_init(struct cpufreq_policy *policy)
@@ -984,7 +942,6 @@ static int waltgov_init(struct cpufreq_policy *policy)
 	unsigned long util;
 	int ret = 0;
 
-	/* State should be equivalent to EXIT */
 	if (policy->governor_data)
 		return -EBUSY;
 
@@ -1020,25 +977,12 @@ static int waltgov_init(struct cpufreq_policy *policy)
 		goto stop_kthread;
 	}
 
-	switch (policy->cpu) {
-	default:
-	case 0:
-		tunables->pl = 1;
-		tunables->up_rate_limit_us = DEFAULT_CPU0_UP_RATE_LIMIT_US;
-		tunables->down_rate_limit_us = DEFAULT_CPU0_DOWN_RATE_LIMIT_US;
-		tunables->hispeed_freq = DEFAULT_CPU0_HISPEED_FREQ;
-		tunables->hispeed_load = DEFAULT_CPU0_HISPEED_LOAD;
-		tunables->rtg_boost_freq = DEFAULT_CPU0_RTG_BOOST_FREQ;
-		break;
-	case 6:
-		tunables->pl = 1;
-		tunables->up_rate_limit_us = DEFAULT_CPU6_UP_RATE_LIMIT_US;
-		tunables->down_rate_limit_us = DEFAULT_CPU6_DOWN_RATE_LIMIT_US;
-		tunables->hispeed_freq = DEFAULT_CPU6_HISPEED_FREQ;
-		tunables->hispeed_load = DEFAULT_CPU6_HISPEED_LOAD;
-		tunables->rtg_boost_freq = DEFAULT_CPU6_RTG_BOOST_FREQ;
-		break;
-	}
+	tunables->pl = 1;
+	tunables->up_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
+	tunables->down_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
+	tunables->hispeed_load = 90;
+	tunables->hispeed_freq = 0;
+	tunables->rtg_boost_freq = 0;
 
 	policy->governor_data = sg_policy;
 	sg_policy->tunables = tunables;
@@ -1087,12 +1031,13 @@ static void waltgov_exit(struct cpufreq_policy *policy)
 
 	mutex_lock(&global_tunables_lock);
 
+	if (tunables->attr_set.usage_count == 1)
+		waltgov_tunables_save(policy, tunables);
+
 	count = gov_attr_set_put(&tunables->attr_set, &sg_policy->tunables_hook);
 	policy->governor_data = NULL;
-	if (!count) {
-		waltgov_tunables_save(policy, tunables);
+	if (!count)
 		waltgov_clear_global_tunables();
-	}
 
 	mutex_unlock(&global_tunables_lock);
 
@@ -1149,7 +1094,7 @@ static void waltgov_stop(struct cpufreq_policy *policy)
 	for_each_cpu(cpu, policy->cpus)
 		cpufreq_remove_update_util_hook(cpu);
 
-	synchronize_sched();
+	synchronize_rcu();
 
 	if (!policy->fast_switch_enabled) {
 		irq_work_sync(&sg_policy->irq_work);
