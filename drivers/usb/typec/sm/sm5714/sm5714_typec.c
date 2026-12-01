@@ -45,6 +45,8 @@
 extern int factory_mode;
 #endif
 
+extern int dwc_msm_id_event(bool enable);
+
 #if defined(CONFIG_PDIC_NOTIFIER)
 static enum pdic_sysfs_property sm5714_sysfs_properties[] = {
 	PDIC_SYSFS_PROP_CHIP_NAME,
@@ -2409,6 +2411,8 @@ static int sm5714_set_data_role(void *_data, int val)
 
 	pdic_data->data_role = val;
 
+	dwc_msm_id_event(val == USBPD_DFP);
+
 #if defined(CONFIG_PDIC_NOTIFIER)
 	/* exception code for 0x45 friends firmware */
 	if (manager->dr_swap_cnt < INT_MAX)
@@ -2928,6 +2932,7 @@ static int sm5714_usbpd_notify_attach(void *data)
 		sm5714_set_vconn_source(pd_data, USBPD_VCONN_ON);
 		sm5714_set_dfp(i2c);
 		sm5714_set_src(i2c);
+		dwc_msm_id_event(true);
 		msleep(180); /* don't over 310~620ms(tTypeCSinkWaitCap) */
 		/* cc_AUDIO */
 	} else if ((reg_data & SM5714_ATTACH_TYPE) == SM5714_ATTACH_AUDIO) {
@@ -2965,6 +2970,7 @@ static void sm5714_usbpd_notify_detach(void *data)
 
 	dev_info(dev, "ccstat : cc_No_Connection\n");
 	sm5714_vbus_turn_on_ctrl(pdic_data, 0);
+	dwc_msm_id_event(false);
 	pdic_data->is_attached = 0;
 	pdic_data->status_reg = 0;
 	sm5714_usbpd_reinit(dev);
