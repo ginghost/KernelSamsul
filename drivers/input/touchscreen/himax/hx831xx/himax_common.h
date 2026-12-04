@@ -502,6 +502,7 @@ struct himax_ts_data {
 	struct delayed_work himax_diag_delay_wrok;
 
 	uint8_t SMWP_enable;
+	bool irq_wake_enabled;
 #ifdef HX_SMART_WAKEUP
 	uint8_t gesture_cust_en[26];
 	struct wakeup_source *ts_SMWP_wake_lock;

@@ -3370,7 +3370,7 @@ int himax_ctrl_lcd_regulators(struct himax_ts_data *ts, bool on)
 				goto out;
 			}
 		}
-		if (ts->pdata->panel_bl_en) {
+		if (ts->pdata->panel_bl_en && !ts->suspended) {
 			ret = regulator_enable(panel_bl_en);
 			if (ret) {
 				input_err(true, ts->dev, "%s: Failed to enable panel_bl_en: %d\n", __func__, ret);
@@ -3400,7 +3400,7 @@ static void himax_chip_common_set_aot_enabled(struct himax_ts_data *ts, bool ena
 	ts->SMWP_enable = !!enabled;
 	ts->aot_enabled = !!enabled;
 	ts->gesture_cust_en[0] = !!enabled;
-	g_core_fp.fp_set_SMWP_enable(ts->SMWP_enable, ts->suspended);
+	g_core_fp.fp_set_SMWP_enable(ts->SMWP_enable, suspending);
 
 	himax_ctrl_lcd_regulators(ts, suspending);
 	himax_ctrl_lcd_reset_regulator(ts, suspending);
@@ -3417,8 +3417,8 @@ int himax_chip_common_suspend(struct himax_ts_data *ts)
 		I("%s: Already suspended. Skipped.\n", __func__);
 		goto END;
 	} else {
-		himax_chip_common_set_aot_enabled(ts, ts->aot_enabled_suspend, true);
 		ts->suspended = true;
+		himax_chip_common_set_aot_enabled(ts, ts->aot_enabled_suspend, true);
 		I("%s: enter\n", __func__);
 	}
 
@@ -3429,6 +3429,8 @@ int himax_chip_common_suspend(struct himax_ts_data *ts)
 
 	if (ts->prox_power_off == 1 && ts->aot_enabled) {
 		ts->SMWP_enable = 0;
+		himax_ctrl_lcd_regulators(ts, false);
+		himax_ctrl_lcd_reset_regulator(ts, false);
 		input_info(true, ts->dev, "%s: prox_power_off & disable aot\n", __func__);
 	}
 
@@ -3451,8 +3453,11 @@ int himax_chip_common_suspend(struct himax_ts_data *ts)
 		ts->pre_finger_mask = 0;
 		FAKE_POWER_KEY_SEND = false;
 
-		if (device_may_wakeup(&ts->spi->dev))
-			enable_irq_wake(ts->hx_irq);
+		if (device_may_wakeup(&ts->spi->dev) && !ts->irq_wake_enabled) {
+			if (enable_irq_wake(ts->hx_irq) == 0)
+				ts->irq_wake_enabled = true;
+		}
+		himax_pinctrl_configure(ts, false);
 
 #ifdef HX_RST_PIN_FUNC
 		if (!gpio_get_value(ts->pdata->gpio_reset)) {
@@ -3518,9 +3523,15 @@ int himax_chip_common_resume(struct himax_ts_data *ts)
 	if (ts->suspended == false) {
 		I("%s: It had entered resume, skip this step\n", __func__);
 		goto END;
-	} else {
-		himax_chip_common_set_aot_enabled(ts, false, false);
-		ts->suspended = false;
+	}
+
+	ts->suspended = false;
+	himax_pinctrl_configure(ts, true);
+	himax_chip_common_set_aot_enabled(ts, false, false);
+
+	if (ts->irq_wake_enabled) {
+		disable_irq_wake(ts->hx_irq);
+		ts->irq_wake_enabled = false;
 	}
 
 #ifdef HX_ESD_RECOVERY

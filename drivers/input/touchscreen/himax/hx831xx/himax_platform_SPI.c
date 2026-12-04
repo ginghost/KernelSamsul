@@ -906,9 +906,6 @@ int himax_ts_register_interrupt(void)
 			ts->irq_enabled = 1;
 			atomic_set(&ts->irq_state, 1);
 			I("%s: irq enabled at gpio: %d\n", __func__, private_ts->hx_irq);
-#ifdef HX_SMART_WAKEUP
-			irq_set_irq_wake(private_ts->hx_irq, 1);
-#endif
 		} else {
 			ts->use_irq = 0;
 			E("%s: request_irq failed\n", __func__);
@@ -938,9 +935,6 @@ int himax_ts_unregister_interrupt(void)
 
 	/* Work functon */
 	if (private_ts->hx_irq && ts->use_irq) {/*INT mode*/
-#ifdef HX_SMART_WAKEUP
-		irq_set_irq_wake(ts->hx_irq, 0);
-#endif
 		free_irq(ts->hx_irq, ts);
 		I("%s: irq disabled at qpio: %d\n", __func__, private_ts->hx_irq);
 	}
