@@ -3363,8 +3363,12 @@ static void _mmc_detect_change(struct mmc_host *host, unsigned long delay,
 
 	host->detect_change = 1;
 	/* wake lock : 500ms */
-	if (!(host->caps & MMC_CAP_NONREMOVABLE))
-		wake_lock_timeout(&host->detect_wake_lock, HZ / 2);
+	if (!(host->caps & MMC_CAP_NONREMOVABLE)) {
+		if (cd_irq)
+			wake_lock_timeout(&host->detect_wake_lock, HZ / 2);
+		else
+			wake_lock_timeout(&host->detect_wake_lock, msecs_to_jiffies(50));
+	}
 
 	/*
 	 * Change in cd_gpio state, so make sure detection part is
@@ -4419,7 +4423,7 @@ void mmc_rescan(struct work_struct *work)
 	host->rescan_entered = 1;
 
 	/* if there is a card present */
-	if (host->card)
+	if (host->card && host->ignore_bus_resume_flags)
 		extend_wakelock = true;
 
 	if (host->trigger_card_event && host->ops->card_event) {
