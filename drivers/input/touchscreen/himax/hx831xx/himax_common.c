@@ -35,7 +35,7 @@ uint8_t *wake_event_buffer;
 #endif
 
 #define SUPPORT_FINGER_DATA_CHECKSUM 0x0F
-#define TS_WAKE_LOCK_TIMEOUT		(1000)
+#define TS_WAKE_LOCK_TIMEOUT		(200)
 #define FRAME_COUNT 5
 
 uint32_t g_hx_chip_inited;
@@ -3370,7 +3370,7 @@ int himax_ctrl_lcd_regulators(struct himax_ts_data *ts, bool on)
 				goto out;
 			}
 		}
-		if (ts->pdata->panel_bl_en && !ts->suspended) {
+		if (ts->pdata->panel_bl_en) {
 			ret = regulator_enable(panel_bl_en);
 			if (ret) {
 				input_err(true, ts->dev, "%s: Failed to enable panel_bl_en: %d\n", __func__, ret);
@@ -3457,7 +3457,6 @@ int himax_chip_common_suspend(struct himax_ts_data *ts)
 			if (enable_irq_wake(ts->hx_irq) == 0)
 				ts->irq_wake_enabled = true;
 		}
-		himax_pinctrl_configure(ts, false);
 
 #ifdef HX_RST_PIN_FUNC
 		if (!gpio_get_value(ts->pdata->gpio_reset)) {
@@ -3526,7 +3525,6 @@ int himax_chip_common_resume(struct himax_ts_data *ts)
 	}
 
 	ts->suspended = false;
-	himax_pinctrl_configure(ts, true);
 	himax_chip_common_set_aot_enabled(ts, false, false);
 
 	if (ts->irq_wake_enabled) {
