@@ -1919,7 +1919,7 @@ static void reclaim_high(struct mem_cgroup *memcg,
 		if (page_counter_read(&memcg->memory) <= memcg->high)
 			continue;
 		memcg_memory_event(memcg, MEMCG_HIGH);
-		try_to_free_mem_cgroup_pages(memcg, nr_pages, gfp_mask, true, -1);
+		try_to_free_mem_cgroup_pages(memcg, nr_pages, gfp_mask, true, 0);
 	} while ((memcg = parent_mem_cgroup(memcg)));
 }
 
@@ -2014,7 +2014,7 @@ retry:
 	memcg_memory_event(mem_over_limit, MEMCG_MAX);
 
 	nr_reclaimed = try_to_free_mem_cgroup_pages(mem_over_limit, nr_pages,
-					    gfp_mask, may_swap, -1);
+					    gfp_mask, may_swap, 0);
 
 	if (mem_cgroup_margin(mem_over_limit) >= nr_pages)
 		goto retry;
@@ -2575,7 +2575,7 @@ static int mem_cgroup_resize_limit(struct mem_cgroup *memcg,
 		if (!ret)
 			break;
 
-		try_to_free_mem_cgroup_pages(memcg, 1, GFP_KERNEL, true, -1);
+		try_to_free_mem_cgroup_pages(memcg, 1, GFP_KERNEL, true, 0);
 
 		curusage = page_counter_read(&memcg->memory);
 		/* Usage is reduced ? */
@@ -2626,7 +2626,7 @@ static int mem_cgroup_resize_memsw_limit(struct mem_cgroup *memcg,
 		if (!ret)
 			break;
 
-		try_to_free_mem_cgroup_pages(memcg, 1, GFP_KERNEL, false, -1);
+		try_to_free_mem_cgroup_pages(memcg, 1, GFP_KERNEL, false, 0);
 
 		curusage = page_counter_read(&memcg->memsw);
 		/* Usage is reduced ? */
@@ -2760,7 +2760,7 @@ static int mem_cgroup_force_empty(struct mem_cgroup *memcg)
 			return -EINTR;
 
 		progress = try_to_free_mem_cgroup_pages(memcg, 1,
-					GFP_KERNEL, true, -1);
+					GFP_KERNEL, true, 0);
 		if (!progress) {
 			nr_retries--;
 			/* maybe some writeback is necessary */
@@ -5332,7 +5332,7 @@ static ssize_t memory_high_write(struct kernfs_open_file *of,
 	nr_pages = page_counter_read(&memcg->memory);
 	if (nr_pages > high)
 		try_to_free_mem_cgroup_pages(memcg, nr_pages - high,
-			     GFP_KERNEL, true, -1);
+			     GFP_KERNEL, true, 0);
 
 	memcg_wb_domain_size_changed(memcg);
 	return nbytes;
@@ -5386,7 +5386,7 @@ static ssize_t memory_max_write(struct kernfs_open_file *of,
 
 		if (nr_reclaims) {
 			if (!try_to_free_mem_cgroup_pages(memcg, nr_pages - max,
-				  GFP_KERNEL, true, -1))
+				  GFP_KERNEL, true, 0))
 				nr_reclaims--;
 			continue;
 		}
@@ -5506,7 +5506,7 @@ static ssize_t memory_reclaim(struct kernfs_open_file *of, char *buf,
 	struct mem_cgroup *memcg = mem_cgroup_from_css(of_css(of));
 	unsigned int nr_retries = MAX_RECLAIM_RETRIES;
 	unsigned long nr_to_reclaim, nr_reclaimed = 0;
-	int swappiness = -1;
+	int swappiness = 0;
 	char *p, *opt;
 	int err;
 
@@ -5532,6 +5532,7 @@ static ssize_t memory_reclaim(struct kernfs_open_file *of, char *buf,
 				err = kstrtoint(val, 10, &swappiness);
 				if (err || swappiness < 0 || swappiness > 200)
 					return -EINVAL;
+				swappiness += SWAPPINESS_OFFSET;
 			}
 		} else {
 			return -EINVAL;

@@ -357,7 +357,8 @@ extern unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 						  gfp_t gfp_mask,
 						  bool may_swap,
 						  int swappiness);
-#define SWAPPINESS_ANON_ONLY	(200 + 1)
+#define SWAPPINESS_OFFSET	1
+#define SWAPPINESS_ANON_ONLY	(200 + 1 + SWAPPINESS_OFFSET)
 extern unsigned long mem_cgroup_shrink_node(struct mem_cgroup *mem,
 						gfp_t gfp_mask, bool noswap,
 						pg_data_t *pgdat,
