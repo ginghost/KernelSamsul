@@ -3,7 +3,7 @@
 HOSTCC ?= cc
 PYTHON ?= python3
 TESTS := test_process_madvise.py test_process_mrelease.py test_reclaim_advice.py \
-	test_uclamp.py test_uclamp_accounting.py
+	test_uclamp.py test_uclamp_accounting.py test_uclamp_walt.py
 
 .PHONY: all run_tests
 all: run_tests

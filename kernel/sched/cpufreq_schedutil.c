@@ -446,7 +446,7 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 		return;
 
 	busy = use_pelt() && !sg_policy->need_freq_update &&
-		sugov_cpu_is_busy(sg_cpu);
+		sugov_cpu_is_busy(sg_cpu) && !uclamp_is_used();
 
 	sg_cpu->util = util = sugov_get_util(sg_cpu);
 	max = sg_cpu->max;
@@ -473,6 +473,9 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 				sg_cpu->walt_load.rtgb_active, flags);
 
 	sugov_walt_adjust(sg_cpu, &util, &max);
+#ifdef CONFIG_UCLAMP_TASK
+	util = uclamp_util_with(cpu_rq(sg_cpu->cpu), util, NULL);
+#endif
 	next_f = get_next_freq(sg_policy, util, max);
 
 	if (busy && next_f < sg_policy->next_freq) {
@@ -513,13 +516,15 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
 		j_util = j_sg_cpu->util;
 		j_max = j_sg_cpu->max;
 		j_util = sugov_iowait_apply(j_sg_cpu, time, j_util, j_max);
+		sugov_walt_adjust(j_sg_cpu, &j_util, &j_max);
+#ifdef CONFIG_UCLAMP_TASK
+		j_util = uclamp_util_with(cpu_rq(j), j_util, NULL);
+#endif
 
 		if (j_util * max >= j_max * util) {
 			util = j_util;
 			max = j_max;
 		}
-
-		sugov_walt_adjust(j_sg_cpu, &util, &max);
 	}
 
 	return get_next_freq(sg_policy, util, max);
