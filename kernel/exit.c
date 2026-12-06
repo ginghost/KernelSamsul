@@ -892,6 +892,8 @@ void __noreturn do_exit(long code)
 	}
 
 	exit_signals(tsk);  /* sets PF_EXITING */
+	if (unlikely(cgroup_task_frozen(tsk)))
+		cgroup_leave_frozen(true);
 	sched_exit(tsk);
 
 	/* sync mm's RSS info before statistics gathering */
