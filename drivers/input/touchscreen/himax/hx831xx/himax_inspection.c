@@ -3197,10 +3197,16 @@ static void set_grip_data(void *dev_data)
 			data_ary[2] = sec->cmd_param[3] >> 8;
 			data_ary[3] = sec->cmd_param[3] & 0xFF;
 			ret &= hx_cmd_rw_chk(addr_except_zone, 4, pos_ary, data_ary);
+		} else if (sec->cmd_param[1] == 4) {
+			/* OneUI 6/7 HomeGesture exception zone - ack cleanly */
+			I("%s %s: ack HomeGesture zone (param1=%d)\n", HIMAX_LOG_TAG, __func__, sec->cmd_param[1]);
 		} else {
 			E("%s %s: cmd0 is abnormal, %d\n", HIMAX_LOG_TAG, __func__, sec->cmd_param[1]);
 			goto err_grip_data;
 		}
+	} else if (sec->cmd_param[0] == 4) {
+		/* OneUI 6/7 HomeGesture direct param0 - ack cleanly */
+		I("%s %s: ack HomeGesture direct (param0=%d)\n", HIMAX_LOG_TAG, __func__, sec->cmd_param[0]);
 	} else {
 		E("%s %s: cmd0 is abnormal, %d\n", HIMAX_LOG_TAG, __func__, sec->cmd_param[0]);
 		goto err_grip_data;
@@ -5239,6 +5245,18 @@ static ssize_t show_close_tsp_test(struct device *dev,
 	return snprintf(buf, FACTORY_BUF_SIZE, "%u\n", 0);
 }
 
+static void ack_unsupported_cmd(void *dev_data)
+{
+	char buf[LEN_RSLT] = { 0 };
+	struct sec_cmd_data *sec = (struct sec_cmd_data *)dev_data;
+
+	sec_cmd_set_default_result(sec);
+	snprintf(buf, sizeof(buf), "%s", "OK");
+	sec_cmd_set_cmd_result(sec, buf, strnlen(buf, sizeof(buf)));
+	sec->cmd_state = SEC_CMD_STATUS_OK;
+	sec_cmd_set_cmd_exit(sec);
+}
+
 struct sec_cmd sec_cmds[] = {
 	{SEC_CMD("check_connection", check_connection),},
 	{SEC_CMD("fw_update", fw_update),},
@@ -5290,6 +5308,13 @@ struct sec_cmd sec_cmds[] = {
 	{SEC_CMD("set_sip_mode", set_sip_mode),},
 	{SEC_CMD_H("clear_cover_mode", clear_cover_mode),},
 	{SEC_CMD_H("scan_block", scan_block),},
+	{SEC_CMD("refresh_rate_mode", ack_unsupported_cmd),},
+	{SEC_CMD("set_touch_rate", ack_unsupported_cmd),},
+	{SEC_CMD("singletap_enable", ack_unsupported_cmd),},
+	{SEC_CMD("spay_enable", ack_unsupported_cmd),},
+	{SEC_CMD("fod_enable", ack_unsupported_cmd),},
+	{SEC_CMD("set_pocket_mode", ack_unsupported_cmd),},
+	{SEC_CMD("ear_detect_enable", ack_unsupported_cmd),},
 	{SEC_CMD("not_support_cmd", not_support_cmd),},
 };
 
@@ -5439,15 +5464,17 @@ static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 
 	if (buff[0] == LCD_ON || buff[0] == LCD_DOZE || buff[0] == LCD_DOZE_SUSPEND) {
 		if (buff[1] == LCD_EARLY_EVENT) {
-			if (ts->SMWP_enable) {
+			if (ts->SMWP_enable && ts->suspended) {
 				himax_ctrl_lcd_reset_regulator(ts, false);
 			}
 		} else if (buff[1] == LCD_LATE_EVENT) {
-			ts->pdata->resume(ts->dev);
+			if (ts->suspended)
+				ts->pdata->resume(ts->dev);
 		}
 	} else if (buff[0] == LCD_OFF) {
 		if (buff[1] == LCD_EARLY_EVENT) {
-			ts->pdata->suspend(ts->dev);
+			if (!ts->suspended)
+				ts->pdata->suspend(ts->dev);
 		} else if (buff[1] == LCD_LATE_EVENT) {
 			if (ts->SMWP_enable && ts->cover_closed)
 				himax_set_cover_mode(ts, ts->cover_closed);
