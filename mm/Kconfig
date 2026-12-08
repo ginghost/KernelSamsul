@@ -897,7 +897,7 @@ config MAX_DIRTY_THRESH_PAGES
 	 It is only effective when dirty_ratio is used.
 	 (Setting dirty_bytes disables this option.)
 
-source "mm/sec_mm/Kconfig"
+# source "mm/sec_mm/Kconfig"
 
 # multi-gen LRU {
 config LRU_GEN
