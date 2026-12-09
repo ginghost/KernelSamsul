@@ -5464,17 +5464,15 @@ static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 
 	if (buff[0] == LCD_ON || buff[0] == LCD_DOZE || buff[0] == LCD_DOZE_SUSPEND) {
 		if (buff[1] == LCD_EARLY_EVENT) {
-			if (ts->SMWP_enable && ts->suspended) {
+			if (ts->SMWP_enable) {
 				himax_ctrl_lcd_reset_regulator(ts, false);
 			}
 		} else if (buff[1] == LCD_LATE_EVENT) {
-			if (ts->suspended)
-				ts->pdata->resume(ts->dev);
+			ts->pdata->resume(ts->dev);
 		}
 	} else if (buff[0] == LCD_OFF) {
 		if (buff[1] == LCD_EARLY_EVENT) {
-			if (!ts->suspended)
-				ts->pdata->suspend(ts->dev);
+			ts->pdata->suspend(ts->dev);
 		} else if (buff[1] == LCD_LATE_EVENT) {
 			if (ts->SMWP_enable && ts->cover_closed)
 				himax_set_cover_mode(ts, ts->cover_closed);
