@@ -866,6 +866,7 @@ static inline void uclamp_se_set(struct uclamp_se *uc_se,
 	uc_se->value = value;
 	uc_se->bucket_id = uclamp_bucket_id(value);
 	uc_se->user_defined = user_defined;
+	uc_se->latency_sensitive = false;
 }
 
 static inline unsigned int
@@ -1030,6 +1031,25 @@ unsigned long uclamp_eff_value(struct task_struct *p, enum uclamp_id clamp_id)
 	uc_eff = uclamp_eff_get(p, clamp_id);
 
 	return (unsigned long)uc_eff.value;
+}
+
+bool uclamp_latency_sensitive(struct task_struct *p)
+{
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+	struct task_group *tg;
+
+	if (!uclamp_is_used())
+		return false;
+
+	rcu_read_lock();
+	tg = task_group(p);
+	if (tg && tg->uclamp[UCLAMP_MIN].latency_sensitive) {
+		rcu_read_unlock();
+		return true;
+	}
+	rcu_read_unlock();
+#endif
+	return uclamp_eff_value(p, UCLAMP_MIN) > 0;
 }
 
 /*
@@ -8033,6 +8053,15 @@ static void cpu_util_update_eff(struct cgroup_subsys_state *css)
 			uc_se[clamp_id].bucket_id = uclamp_bucket_id(eff[clamp_id]);
 			clamps |= (0x1 << clamp_id);
 		}
+
+		{
+			bool lat = css_tg(css)->uclamp_req[UCLAMP_MIN].latency_sensitive;
+			
+			if (uc_parent && uc_parent[UCLAMP_MIN].latency_sensitive)
+				lat = true;
+			uc_se[UCLAMP_MIN].latency_sensitive = lat;
+		}
+
 		if (!clamps) {
 			css = css_rightmost_descendant(css);
 			continue;
@@ -8103,8 +8132,12 @@ static ssize_t cpu_uclamp_write(struct kernfs_open_file *of, char *buf,
 	rcu_read_lock();
 
 	tg = css_tg(of_css(of));
-	if (tg->uclamp_req[clamp_id].value != req.util)
+	if (tg->uclamp_req[clamp_id].value != req.util) {
+		bool lat = tg->uclamp_req[clamp_id].latency_sensitive;
+
 		uclamp_se_set(&tg->uclamp_req[clamp_id], req.util, false);
+		tg->uclamp_req[clamp_id].latency_sensitive = lat;
+	}
 
 	/*
 	 * Because of not recoverable conversion rounding we keep track of the
@@ -8168,6 +8201,45 @@ static int cpu_uclamp_max_show(struct seq_file *sf, void *v)
 {
 	cpu_uclamp_print(sf, UCLAMP_MAX);
 	return 0;
+}
+
+static int cpu_uclamp_ls_show(struct seq_file *sf, void *v)
+{
+	struct task_group *tg;
+	bool lat;
+
+	rcu_read_lock();
+	tg = css_tg(seq_css(sf));
+	lat = tg->uclamp_req[UCLAMP_MIN].latency_sensitive;
+	rcu_read_unlock();
+
+	seq_printf(sf, "%d\n", lat ? 1 : 0);
+	return 0;
+}
+
+static ssize_t cpu_uclamp_ls_write(struct kernfs_open_file *of,
+				   char *buf, size_t nbytes,
+				   loff_t off)
+{
+	struct task_group *tg;
+	bool lat;
+
+	if (kstrtobool(strim(buf), &lat))
+		return -EINVAL;
+
+	static_branch_enable(&sched_uclamp_used);
+
+	mutex_lock(&uclamp_mutex);
+	rcu_read_lock();
+
+	tg = css_tg(of_css(of));
+	tg->uclamp_req[UCLAMP_MIN].latency_sensitive = lat;
+	cpu_util_update_eff(of_css(of));
+
+	rcu_read_unlock();
+	mutex_unlock(&uclamp_mutex);
+
+	return nbytes;
 }
 #endif /* CONFIG_UCLAMP_TASK_GROUP */
 
@@ -8513,6 +8585,12 @@ static struct cftype cpu_files[] = {
 		.flags = CFTYPE_NOT_ON_ROOT,
 		.seq_show = cpu_uclamp_max_show,
 		.write = cpu_uclamp_max_write,
+	},
+	{
+		.name = "uclamp.latency_sensitive",
+		.flags = CFTYPE_NOT_ON_ROOT,
+		.seq_show = cpu_uclamp_ls_show,
+		.write = cpu_uclamp_ls_write,
 	},
 #endif
 	{ }	/* Terminate */
