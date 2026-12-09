@@ -181,7 +181,7 @@ jobs:
           ## AnyKernel setup
           # begin properties
           properties() { '
-          kernel.string=Legion Kernel for atoll platform - Built for gta4xlveu (SM-P613/SM-P619)
+          kernel.string=MiraiKodai Kernel (based on Legion) for atoll platform - Built for gta4xlveu (SM-P613/SM-P619)
           do.devicecheck=0
           do.modules=0
           do.systemless=1
@@ -330,10 +330,10 @@ jobs:
 
           # Create custom README for the ZIP
           cat > README.md << 'EOF'
-          # Legion Kernel for atoll
+          # MiraiKodai Kernel (based on Legion) for atoll
 
           ## What's Included
-          - Legion Kernel for atoll platform with 5.10 BPF backports
+          - MiraiKodai Kernel (based on Legion) for atoll platform with 5.10 BPF backports
           - Image.gz - Kernel image for overlay-enabled device
           - AnyKernel3 flasher script
 
@@ -342,7 +342,7 @@ jobs:
           ### LineageOS Users (No TWRP needed!)
           1. Boot into LineageOS Recovery (Vol Up + Power)
           2. Navigate: Apply update → Apply from ADB
-          3. On PC: `adb sideload legion-gta4xlve-YYYYMMDD.zip`
+          3. On PC: `adb sideload miraikodai-gta4xlve-YYYYMMDD.zip`
           4. Reboot and enjoy!
 
           ### TWRP/OrangeFox Users
@@ -377,7 +377,7 @@ jobs:
           ls -lah
 
           # Create ZIP
-          ZIPNAME="legion-gta4xlveu-$(date +%Y%m%d).zip"
+          ZIPNAME="miraikodai-gta4xlveu-$(date +%Y%m%d).zip"
           zip -r9 $GITHUB_WORKSPACE/$ZIPNAME *
           echo "✓ Created $ZIPNAME"
           echo "ZIPNAME=$ZIPNAME" >> $GITHUB_ENV
