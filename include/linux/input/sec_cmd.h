@@ -38,9 +38,9 @@
 #define SEC_CMD_H(name, func)		.cmd_name = name, .cmd_func = func, .cmd_log = 1
 
 #define SEC_CMD_BUF_SIZE		(4096 - 1)
-#define SEC_CMD_STR_LEN			256
+#define SEC_CMD_STR_LEN			1024
 #define SEC_CMD_RESULT_STR_LEN		(4096 - 1)
-#define SEC_CMD_PARAM_NUM		8
+#define SEC_CMD_PARAM_NUM		16
 
 struct sec_cmd {
 	struct list_head	list;
@@ -58,7 +58,7 @@ enum SEC_CMD_STATUS {
 };
 
 #ifdef USE_SEC_CMD_QUEUE
-#define SEC_CMD_MAX_QUEUE	10
+#define SEC_CMD_MAX_QUEUE	30
 
 struct command {
 	char	cmd[SEC_CMD_STR_LEN];

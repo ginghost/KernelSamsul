@@ -210,6 +210,7 @@ static ssize_t sec_cmd_store(struct device *dev,
 	sec_cmd_ptr->cmd_func(data);
 
 err_out:
+	sec_cmd_set_cmd_exit(data);
 	return count;
 }
 
@@ -300,8 +301,10 @@ static void sec_cmd_store_function(struct sec_cmd_data *data)
 				end = cur;
 				memcpy(buff, start, end - start);
 				*(buff + strnlen(buff, ARRAY_SIZE(buff))) = '\0';
-				if (kstrtoint(buff, 10, data->cmd_param + param_cnt) < 0)
+				if (kstrtoint(buff, 10, data->cmd_param + param_cnt) < 0) {
+					sec_cmd_set_cmd_exit(data);
 					return;
+				}
 				start = cur + 1;
 				memset(buff, 0x00, ARRAY_SIZE(buff));
 				param_cnt++;

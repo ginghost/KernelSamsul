@@ -3148,6 +3148,7 @@ static void set_grip_data(void *dev_data)
 
 	sec_cmd_set_default_result(sec);
 
+	mutex_lock(&data->device_lock);
 	if (data->suspended) {
 		E("%s %s: now IC status is OFF\n", HIMAX_LOG_TAG, __func__);
 		goto err_grip_data;
@@ -3212,6 +3213,7 @@ static void set_grip_data(void *dev_data)
 		goto err_grip_data;
 	}
 err_grip_data:
+	mutex_unlock(&data->device_lock);
 	if (ret == 1) {
 		sec->cmd_state = SEC_CMD_STATUS_OK;
 		snprintf(buf, sizeof(buf), "%s", "OK");
@@ -5029,10 +5031,21 @@ static void set_game_mode(void *dev_data)
 static void set_note_mode(void *dev_data)
 {
 	struct sec_cmd_data *sec = (struct sec_cmd_data *)dev_data;
+	struct himax_ts_data *ts = container_of(sec, struct himax_ts_data, sec);
 	char buf[16] = {0};
 	int ret = -EINVAL;
 
 	sec_cmd_set_default_result(sec);
+
+	mutex_lock(&ts->device_lock);
+	if (ts->suspended) {
+		mutex_unlock(&ts->device_lock);
+		sec->cmd_state = SEC_CMD_STATUS_OK;
+		snprintf(buf, sizeof(buf), "OK");
+		sec_cmd_set_cmd_result(sec, buf, strnlen(buf, sizeof(buf)));
+		sec_cmd_set_cmd_exit(sec);
+		return;
+	}
 
 	switch (sec->cmd_param[0]) {
 	case 0:
@@ -5047,6 +5060,7 @@ static void set_note_mode(void *dev_data)
 		I("%s: Invalid Argument\n", __func__);
 		break;
 	}
+	mutex_unlock(&ts->device_lock);
 
 	if (ret) {
 		sec->cmd_state = SEC_CMD_STATUS_FAIL;
@@ -5150,10 +5164,16 @@ static void clear_cover_mode(void *dev_data)
 		himax_set_cover_mode(ts, ts->cover_closed);
 		break;
 	case 3:
+		if (!ts->suspended) {
+			I("%s: Ignore cover_closed while screen is ON\n", __func__);
+			sec->cmd_state = SEC_CMD_STATUS_OK;
+			break;
+		}
 		ts->cover_closed = true;
 		sec->cmd_state = SEC_CMD_STATUS_OK;
 		I("%s: Cover mode on\n", __func__);
-		himax_set_cover_mode(ts, ts->cover_closed);
+		if (atomic_read(&ts->suspend_mode) != HIMAX_STATE_POWER_OFF)
+			himax_set_cover_mode(ts, ts->cover_closed);
 		break;
 	default:
 		sec->cmd_state = SEC_CMD_STATUS_FAIL;
@@ -5173,23 +5193,40 @@ static void clear_cover_mode(void *dev_data)
 	I("%s: %s\n", __func__, buf);
 }
 
+bool tsp_scan_blocked;
+EXPORT_SYMBOL(tsp_scan_blocked);
+
 static void scan_block(void *dev_data)
 {
 	struct sec_cmd_data *sec = (struct sec_cmd_data *)dev_data;
+	struct himax_ts_data *ts = container_of(sec, struct himax_ts_data, sec);
 	char buf[SEC_CMD_STR_LEN] = {0};
 
 	sec_cmd_set_default_result(sec);
 
+	mutex_lock(&ts->device_lock);
+	if (ts->suspended) {
+		tsp_scan_blocked = false;
+		sec->cmd_state = SEC_CMD_STATUS_OK;
+		goto out;
+	}
+
 	switch (sec->cmd_param[0]) {
 	case 0:
 		sec->cmd_state = SEC_CMD_STATUS_OK;
-		I("%s: Sense on\n", __func__);
-		g_core_fp.fp_sense_on(0x01);
+		if (tsp_scan_blocked) {
+			I("%s: Sense on\n", __func__);
+			g_core_fp.fp_sense_on(0x01);
+			tsp_scan_blocked = false;
+		}
 		break;
 	case 1:
 		sec->cmd_state = SEC_CMD_STATUS_OK;
-		I("%s: Sense off\n", __func__);
-		g_core_fp.fp_sense_off(true);
+		if (!tsp_scan_blocked) {
+			I("%s: Sense off\n", __func__);
+			g_core_fp.fp_sense_off(true);
+			tsp_scan_blocked = true;
+		}
 		break;
 	default:
 		sec->cmd_state = SEC_CMD_STATUS_FAIL;
@@ -5197,6 +5234,8 @@ static void scan_block(void *dev_data)
 		break;
 	}
 
+out:
+	mutex_unlock(&ts->device_lock);
 	if (sec->cmd_state == SEC_CMD_STATUS_OK)
 		snprintf(buf, sizeof(buf), "%s", "OK");
 	else

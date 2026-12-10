@@ -71,6 +71,7 @@ int g_f_0f_updat;
 #ifdef SEC_FACTORY_MODE
 extern int sec_touch_sysfs(struct himax_ts_data *data);
 extern void sec_touch_sysfs_remove(struct himax_ts_data *data);
+extern bool tsp_scan_blocked;
 #endif
 
 struct himax_ts_data *private_ts;
@@ -3525,6 +3526,9 @@ int himax_chip_common_resume(struct himax_ts_data *ts)
 	}
 
 	ts->suspended = false;
+#ifdef SEC_FACTORY_MODE
+	tsp_scan_blocked = false;
+#endif
 	himax_chip_common_set_aot_enabled(ts, false, false);
 
 	if (ts->irq_wake_enabled) {

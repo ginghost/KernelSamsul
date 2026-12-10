@@ -66,13 +66,14 @@ static int himax_mcu_register_read(uint8_t *read_addr, uint32_t read_length, uin
 	uint8_t tmp_data[DATA_LEN_4];
 	int i = 0;
 	int address = 0;
+	int ret = NO_ERR;
 
-	//I("%s,Entering\n",__func__);
-
+	mutex_lock(&private_ts->rw_lock);
 	if (cfg_flag == false) {
 		if (read_length > FLASH_RW_MAX_LEN) {
 			E("%s: read len over %d!\n", __func__, FLASH_RW_MAX_LEN);
-			return LENGTH_FAIL;
+			ret = LENGTH_FAIL;
+			goto out;
 		}
 
 		if (read_length > DATA_LEN_4)
@@ -89,19 +90,22 @@ static int himax_mcu_register_read(uint8_t *read_addr, uint32_t read_length, uin
 
 		if (himax_bus_write(pic_op->addr_ahb_addr_byte_0[0], tmp_data, DATA_LEN_4, HIMAX_I2C_RETRY_TIMES) < 0) {
 			E("%s: i2c access fail!\n", __func__);
-			return I2C_FAIL;
+			ret = I2C_FAIL;
+			goto out;
 		}
 
 		tmp_data[0] = pic_op->data_ahb_access_direction_read[0];
 
 		if (himax_bus_write(pic_op->addr_ahb_access_direction[0], tmp_data, 1, HIMAX_I2C_RETRY_TIMES) < 0) {
 			E("%s: i2c access fail!\n", __func__);
-			return I2C_FAIL;
+			ret = I2C_FAIL;
+			goto out;
 		}
 
 		if (himax_bus_read(pic_op->addr_ahb_rdata_byte_0[0], read_data, read_length, HIMAX_I2C_RETRY_TIMES) < 0) {
 			E("%s: i2c access fail!\n", __func__);
-			return I2C_FAIL;
+			ret = I2C_FAIL;
+			goto out;
 		}
 
 		if (read_length > DATA_LEN_4)
@@ -110,10 +114,13 @@ static int himax_mcu_register_read(uint8_t *read_addr, uint32_t read_length, uin
 	} else {
 		if (himax_bus_read(read_addr[0], read_data, read_length, HIMAX_I2C_RETRY_TIMES) < 0) {
 			E("%s: i2c access fail!\n", __func__);
-			return I2C_FAIL;
+			ret = I2C_FAIL;
+			goto out;
 		}
 	}
-	return NO_ERR;
+out:
+	mutex_unlock(&private_ts->rw_lock);
+	return ret;
 }
 
 static int himax_mcu_flash_write_burst_lenth(uint8_t *reg_byte, uint8_t *write_data, uint32_t length)
@@ -147,8 +154,9 @@ static int himax_mcu_register_write(uint8_t *write_addr, uint32_t write_length, 
 	uint32_t max_bus_size = MAX_I2C_TRANS_SZ;
 	uint32_t total_size_temp = 0;
 	unsigned int i = 0;
+	int ret = NO_ERR;
 
-	/*I("%s,Entering\n", __func__);*/
+	mutex_lock(&private_ts->rw_lock);
 	if (cfg_flag == 0) {
 		total_size_temp = write_length;
 #ifdef HX_ZERO_FLASH
@@ -171,28 +179,23 @@ static int himax_mcu_register_write(uint8_t *write_addr, uint32_t write_length, 
 			g_core_fp.fp_burst_enable(0);
 
 		for (i = 0; i < (total_read_times); i++) {
-			/* I("[log]write %d time start!\n", i);
-			 * I("[log]addr[3]=0x%02X, addr[2]=0x%02X, addr[1]=0x%02X, addr[0]=0x%02X!\n", tmp_addr[3], tmp_addr[2], tmp_addr[1], tmp_addr[0]);
-			 * I("%s, write addr = 0x%02X%02X%02X%02X\n", __func__, tmp_addr[3], tmp_addr[2], tmp_addr[1], tmp_addr[0]);
-			 */
-
 			if (total_size_temp >= max_bus_size) {
 				tmp_data = write_data+(i * max_bus_size);
 				if (himax_mcu_flash_write_burst_lenth(tmp_addr, tmp_data, max_bus_size) < 0) {
 					I("%s: i2c access fail!\n", __func__);
-					return I2C_FAIL;
+					ret = I2C_FAIL;
+					goto out;
 				}
 				total_size_temp = total_size_temp - max_bus_size;
 			} else {
 				tmp_data = write_data+(i * max_bus_size);
-				/* I("last total_size_temp=%d\n", total_size_temp % max_bus_size); */
 				if (himax_mcu_flash_write_burst_lenth(tmp_addr, tmp_data, total_size_temp) < 0) {
 					I("%s: i2c access fail!\n", __func__);
-					return I2C_FAIL;
+					ret = I2C_FAIL;
+					goto out;
 				}
 			}
 
-			/*I("[log]write %d time end!\n", i);*/
 			address = ((i+1) * max_bus_size);
 			tmp_addr[0] = write_addr[0] + (uint8_t) ((address) & 0x00FF);
 
@@ -206,12 +209,15 @@ static int himax_mcu_register_write(uint8_t *write_addr, uint32_t write_length, 
 	} else if (cfg_flag == 1) {
 		if (himax_bus_write(write_addr[0], write_data, write_length, HIMAX_I2C_RETRY_TIMES) < 0) {
 			E("%s: i2c access fail!\n", __func__);
-			return I2C_FAIL;
+			ret = I2C_FAIL;
+			goto out;
 		}
 	} else
 		E("%s: cfg_flag = %d, value is wrong!\n", __func__, cfg_flag);
 
-	return NO_ERR;
+out:
+	mutex_unlock(&private_ts->rw_lock);
+	return ret;
 }
 
 static int himax_write_read_reg(uint8_t *tmp_addr, uint8_t *tmp_data, uint8_t hb, uint8_t lb)

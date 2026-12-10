@@ -1121,6 +1121,7 @@ int himax_chip_common_probe(struct spi_device *spi)
 
 	ts->spi = spi;
 	mutex_init(&(ts->spi_lock));
+	mutex_init(&(ts->rw_lock));
 	ts->dev = &spi->dev;
 	dev_set_drvdata(&spi->dev, ts);
 	spi_set_drvdata(spi, ts);
