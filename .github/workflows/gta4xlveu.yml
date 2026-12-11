@@ -219,6 +219,8 @@ jobs:
           patch_cmdline "androidboot.vbmeta.device_state" "androidboot.vbmeta.device_state=locked";
           patch_cmdline "androidboot.warranty_bit" "androidboot.warranty_bit=0";
           patch_cmdline "androidboot.fmp_config" "androidboot.fmp_config=1";
+          # patch_cmdline "androidboot.selinux" "androidboot.selinux=permissive";
+          patch_cmdline "androidboot.selinux" "";
 
           # Install kernel image
           flash_boot;
