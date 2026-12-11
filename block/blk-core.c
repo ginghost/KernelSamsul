@@ -827,6 +827,8 @@ void __blk_drain_queue(struct request_queue *q, bool drain_all)
 	int i;
 
 	lockdep_assert_held(q->queue_lock);
+	if (q->mq_ops)
+		return;
 	WARN_ON_ONCE(q->mq_ops);
 
 	while (true) {
