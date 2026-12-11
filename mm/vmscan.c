@@ -3808,7 +3808,8 @@ static void walk_mm(struct lruvec *lruvec, struct mm_struct *mm, struct lru_gen_
 
 static struct lru_gen_mm_walk *set_mm_walk(struct pglist_data *pgdat)
 {
-	struct lru_gen_mm_walk *walk = current->reclaim_state->mm_walk;
+	struct lru_gen_mm_walk *walk = current->reclaim_state ?
+				       current->reclaim_state->mm_walk : NULL;
 
 	if (pgdat && current_is_kswapd()) {
 		VM_WARN_ON_ONCE(walk);
@@ -3820,19 +3821,22 @@ static struct lru_gen_mm_walk *set_mm_walk(struct pglist_data *pgdat)
 		walk = kzalloc(sizeof(*walk), __GFP_HIGH | __GFP_NOMEMALLOC | __GFP_NOWARN);
 	}
 
-	current->reclaim_state->mm_walk = walk;
+	if (current->reclaim_state)
+		current->reclaim_state->mm_walk = walk;
 
 	return walk;
 }
 
 static void clear_mm_walk(void)
 {
-	struct lru_gen_mm_walk *walk = current->reclaim_state->mm_walk;
+	struct lru_gen_mm_walk *walk = current->reclaim_state ?
+				       current->reclaim_state->mm_walk : NULL;
 
 	VM_WARN_ON_ONCE(walk && memchr_inv(walk->nr_pages, 0, sizeof(walk->nr_pages)));
 	VM_WARN_ON_ONCE(walk && memchr_inv(walk->mm_stats, 0, sizeof(walk->mm_stats)));
 
-	current->reclaim_state->mm_walk = NULL;
+	if (current->reclaim_state)
+		current->reclaim_state->mm_walk = NULL;
 
 	if (!current_is_kswapd())
 		kfree(walk);
@@ -4638,7 +4642,7 @@ retry:
 
 	putback_inactive_pages(lruvec, &list);
 
-	walk = current->reclaim_state->mm_walk;
+	walk = current->reclaim_state ? current->reclaim_state->mm_walk : NULL;
 	if (walk && walk->batched)
 		reset_batch_size(lruvec, walk);
 
@@ -5877,6 +5881,7 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 	unsigned long pflags;
 	int nid;
 	unsigned int noreclaim_flag;
+	struct reclaim_state reclaim_state = {};
 	struct scan_control sc = {
 		.nr_to_reclaim = max(nr_pages, SWAP_CLUSTER_MAX),
 		.gfp_mask = (current_gfp_context(gfp_mask) & GFP_RECLAIM_MASK) |
@@ -5907,7 +5912,11 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 	psi_memstall_enter(&pflags);
 	noreclaim_flag = memalloc_noreclaim_save();
 
+	if (!current->reclaim_state)
+		current->reclaim_state = &reclaim_state;
 	nr_reclaimed = do_try_to_free_pages(zonelist, &sc);
+	if (current->reclaim_state == &reclaim_state)
+		current->reclaim_state = NULL;
 
 	memalloc_noreclaim_restore(noreclaim_flag);
 	psi_memstall_leave(&pflags);
