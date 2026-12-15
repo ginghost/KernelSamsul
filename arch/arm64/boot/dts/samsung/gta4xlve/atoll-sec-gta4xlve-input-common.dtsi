@@ -42,7 +42,7 @@
 		config {
 			pins = "gpio9";
 			input-enable;
-			bias-disable;
+			bias-pull-down;
 		};
 	};
 
@@ -73,7 +73,7 @@
 				pins = "gpio59", "gpio60",
 						"gpio61", "gpio62";
 				drive-strength = <6>;
-				bias-disable;
+				bias-pull-down;
 			};
 		};
 	};
