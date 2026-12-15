@@ -49,7 +49,9 @@
 #include <linux/jiffies.h>
 #include <linux/kernel.h>
 #include <linux/sched/clock.h>
+#include <linux/sched/topology.h>
 #include <linux/tick.h>
+#include "../../kernel/sched/sched.h" 
 
 #include "../cpuidle.h"
 
@@ -109,6 +111,8 @@ struct teo_cpu {
 	int last_state;
 	int interval_idx;
 	unsigned int intervals[INTERVALS];
+	unsigned long util_threshold;
+	bool utilized;
 };
 
 static DEFINE_PER_CPU(struct teo_cpu, teo_cpus);
@@ -238,6 +242,7 @@ static int teo_select(struct cpuidle_driver *drv, struct cpuidle_device *dev,
 	unsigned int duration_us, hits, misses, early_hits;
 	int max_early_idx, prev_max_early_idx, constraint_idx, idx, i;
 	ktime_t delta_tick;
+	unsigned long util;
 
 	if (cpu_data->last_state >= 0) {
 		teo_update(drv, dev);
@@ -245,6 +250,13 @@ static int teo_select(struct cpuidle_driver *drv, struct cpuidle_device *dev,
 	}
 
 	cpu_data->time_span_ns = local_clock();
+
+	/*
+	 * Linux 6.1+ TEO utilization awareness: avoid deep idle states when
+	 * the CPU has high recent utilization to prevent wakeup latency spikes.
+	 */
+	util = cpu_util_freq(dev->cpu, NULL);
+	cpu_data->utilized = util > cpu_data->util_threshold;
 
 	cpu_data->sleep_length_ns = tick_nohz_get_sleep_length(&delta_tick);
 	duration_us = ktime_to_us(cpu_data->sleep_length_ns);
@@ -363,6 +375,15 @@ static int teo_select(struct cpuidle_driver *drv, struct cpuidle_device *dev,
 	}
 
 	/*
+	 * If the CPU is heavily utilized, cap idle depth to the shallowest
+	 * enabled state (e.g., WFI) to ensure rapid response to burst tasks.
+	 */
+	if (cpu_data->utilized && idx > 0) {
+		idx = teo_find_shallower_state(drv, dev, 1, 0);
+		duration_us = drv->states[idx].target_residency;
+	}
+
+	/*
 	 * If there is a latency constraint, it may be necessary to use a
 	 * shallower idle state than the one selected so far.
 	 */
@@ -469,6 +490,9 @@ static int teo_enable_device(struct cpuidle_driver *drv,
 
 	for (i = 0; i < INTERVALS; i++)
 		cpu_data->intervals[i] = UINT_MAX;
+
+	/* Threshold at ~50% of CPU capacity (scale 1024) */
+	cpu_data->util_threshold = arch_scale_cpu_capacity(NULL, dev->cpu) >> 1;
 
 	return 0;
 }
