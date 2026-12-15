@@ -491,8 +491,8 @@ static int teo_enable_device(struct cpuidle_driver *drv,
 	for (i = 0; i < INTERVALS; i++)
 		cpu_data->intervals[i] = UINT_MAX;
 
-	/* Threshold at ~50% of CPU capacity (scale 1024) */
-	cpu_data->util_threshold = arch_scale_cpu_capacity(NULL, dev->cpu) >> 1;
+	/* Linux 6.1+ upstream threshold at 75% of CPU capacity */
+	cpu_data->util_threshold = (arch_scale_cpu_capacity(NULL, dev->cpu) * 3) >> 2;
 
 	return 0;
 }
