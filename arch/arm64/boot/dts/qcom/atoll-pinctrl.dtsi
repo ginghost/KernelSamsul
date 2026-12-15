@@ -198,10 +198,10 @@
 				function = "gpio";
 			};
 
-		config {
+			config {
 				pins = "gpio69";
 				drive-strength = <2>;
-				bias-disable;
+				bias-pull-up;
 			};
 		};
 

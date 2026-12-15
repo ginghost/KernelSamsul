@@ -6106,6 +6106,17 @@ out:
 			sdhci_cfg_irq(host, false, true);
 	}
 
+	if (!(host->mmc->caps & MMC_CAP_NONREMOVABLE) &&
+	    msm_host->pdata && msm_host->pdata->vreg_data) {
+		struct sdhci_msm_reg_data *vdd = msm_host->pdata->vreg_data->vdd_data;
+		struct sdhci_msm_reg_data *vdd_io = msm_host->pdata->vreg_data->vdd_io_data;
+
+		if (vdd && vdd->is_enabled)
+			sdhci_msm_vreg_set_optimum_mode(vdd, vdd->lpm_uA);
+		if (vdd_io && vdd_io->is_enabled)
+			sdhci_msm_vreg_set_optimum_mode(vdd_io, vdd_io->lpm_uA);
+	}
+
 	trace_sdhci_msm_suspend(mmc_hostname(host->mmc), ret,
 			ktime_to_us(ktime_sub(ktime_get(), start)));
 	return ret;
@@ -6119,6 +6130,18 @@ static int sdhci_msm_resume(struct device *dev)
 	int ret = 0;
 	int sdio_cfg = 0;
 	ktime_t start = ktime_get();
+
+	if (!(host->mmc->caps & MMC_CAP_NONREMOVABLE) &&
+	    msm_host->pdata && msm_host->pdata->vreg_data) {
+		struct sdhci_msm_reg_data *vdd = msm_host->pdata->vreg_data->vdd_data;
+		struct sdhci_msm_reg_data *vdd_io = msm_host->pdata->vreg_data->vdd_io_data;
+
+		if (vdd && vdd->is_enabled)
+			sdhci_msm_vreg_set_optimum_mode(vdd, vdd->hpm_uA);
+		if (vdd_io && vdd_io->is_enabled)
+			sdhci_msm_vreg_set_optimum_mode(vdd_io, vdd_io->hpm_uA);
+		usleep_range(150, 200);
+	}
 
 	if (gpio_is_valid(msm_host->pdata->status_gpio) &&
 			 (msm_host->mmc->slot.cd_irq >= 0))
