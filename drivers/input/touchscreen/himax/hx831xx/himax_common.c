@@ -3328,6 +3328,7 @@ error:
 
 int himax_ctrl_lcd_regulators(struct himax_ts_data *ts, bool on)
 {
+	static struct regulator *panel_bl_en;
 	static struct regulator *panel_vddi;
 	static bool enabled;
 	int ret = 0;
@@ -3337,6 +3338,18 @@ int himax_ctrl_lcd_regulators(struct himax_ts_data *ts, bool on)
 
 	if (enabled == on)
 		return ret;
+
+	if (ts->pdata->panel_bl_en) {
+		if (IS_ERR_OR_NULL(panel_bl_en)) {
+			panel_bl_en = devm_regulator_get(ts->dev, ts->pdata->panel_bl_en);
+			if (IS_ERR_OR_NULL(panel_bl_en)) {
+				input_err(true, ts->dev, "%s: Failed to get panel_bl_en(%s) regulator.\n",
+						__func__, ts->pdata->panel_bl_en);
+				ret = PTR_ERR(panel_bl_en);
+				goto error;
+			}
+		}
+	}
 
 	if (ts->pdata->panel_vddi) {
 		if (IS_ERR_OR_NULL(panel_vddi)) {
@@ -3358,9 +3371,18 @@ int himax_ctrl_lcd_regulators(struct himax_ts_data *ts, bool on)
 				goto out;
 			}
 		}
+		if (ts->pdata->panel_bl_en) {
+			ret = regulator_enable(panel_bl_en);
+			if (ret) {
+				input_err(true, ts->dev, "%s: Failed to enable panel_bl_en: %d\n", __func__, ret);
+				goto out;
+			}
+		}
 	} else {
 		if (ts->pdata->panel_vddi)
 			regulator_disable(panel_vddi);
+		if (ts->pdata->panel_bl_en)
+			regulator_disable(panel_bl_en);
 	}
 
 	enabled = on;
