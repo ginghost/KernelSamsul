@@ -372,7 +372,7 @@ static bool waltgov_cpu_is_busy(struct waltgov_cpu *sg_cpu)
 static inline bool waltgov_cpu_is_busy(struct waltgov_cpu *sg_cpu) { return false; }
 #endif
 
-#define NL_RATIO 68
+#define NL_RATIO 85
 static void waltgov_walt_adjust(struct waltgov_cpu *sg_cpu, unsigned long *util,
 			      unsigned long *max)
 {
@@ -397,8 +397,12 @@ static void waltgov_walt_adjust(struct waltgov_cpu *sg_cpu, unsigned long *util,
 	if (is_hiload && !is_migration)
 		*util = max(*util, sg_policy->hispeed_util);
 
-	if (is_hiload && nl >= mult_frac(cpu_util, NL_RATIO, 100))
-		*util = *max;
+	if (is_hiload && nl >= mult_frac(cpu_util, NL_RATIO, 100)) {
+		if (is_min_capacity_cpu(sg_cpu->cpu))
+			*util = max(*util, mult_frac(*max, 75, 100));
+		else
+			*util = *max;
+	}
 
 	if (sg_policy->tunables->pl) {
 		if (conservative_pl())
@@ -991,9 +995,9 @@ static int waltgov_init(struct cpufreq_policy *policy)
 		goto stop_kthread;
 	}
 
-	tunables->pl = 1;
-	tunables->up_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
-	tunables->down_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
+	tunables->pl = !is_min_capacity_cpu(policy->cpu);
+	tunables->up_rate_limit_us = 500;
+	tunables->down_rate_limit_us = is_min_capacity_cpu(policy->cpu) ? 3000 : 1500;
 	tunables->hispeed_load = 90;
 	tunables->hispeed_freq = 0;
 	tunables->rtg_boost_freq = 0;
