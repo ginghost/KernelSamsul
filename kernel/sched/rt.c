@@ -1416,7 +1416,7 @@ enqueue_task_rt(struct rq *rq, struct task_struct *p, int flags)
 	walt_inc_cumulative_runnable_avg(rq, p);
 
 	if (uclamp_is_used())
-		cpufreq_update_util(rq, SCHED_CPUFREQ_WALT);
+		cpufreq_update_util(rq, SCHED_CPUFREQ_WALT | SCHED_CPUFREQ_FORCE_UPDATE);
 
 	if (!task_current(rq, p) && p->nr_cpus_allowed > 1)
 		enqueue_pushable_task(rq, p);
@@ -1433,7 +1433,7 @@ static void dequeue_task_rt(struct rq *rq, struct task_struct *p, int flags)
 	walt_dec_cumulative_runnable_avg(rq, p);
 
 	if (uclamp_is_used())
-		cpufreq_update_util(rq, SCHED_CPUFREQ_WALT);
+		cpufreq_update_util(rq, SCHED_CPUFREQ_WALT | SCHED_CPUFREQ_FORCE_UPDATE);
 
 	dequeue_pushable_task(rq, p);
 }
