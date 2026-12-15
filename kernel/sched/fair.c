@@ -6803,6 +6803,19 @@ boosted_cpu_util(int cpu, struct sched_walt_cpu_load *walt_load)
 }
 
 static inline unsigned long
+uclamp_task_util(struct task_struct *task)
+{
+	unsigned long util = task_util_est(task);
+
+#ifdef CONFIG_UCLAMP_TASK
+	if (uclamp_is_used())
+		return clamp(util, uclamp_eff_value(task, UCLAMP_MIN),
+			     uclamp_eff_value(task, UCLAMP_MAX));
+#endif
+	return util;
+}
+
+static inline unsigned long
 boosted_task_util(struct task_struct *task)
 {
 	unsigned long util = task_util_est(task);
@@ -7606,7 +7619,7 @@ static inline int find_best_target(struct task_struct *p, int *backup_cpu,
 			 * accounting. However, the blocked utilization may be zero.
 			 */
 			wake_util = cpu_util_without(i, p);
-			new_util = wake_util + task_util_est(p);
+			new_util = wake_util + uclamp_task_util(p);
 			spare_wake_cap = capacity_orig_of(i) - wake_util;
 
 			if (spare_wake_cap > most_spare_wake_cap) {
@@ -8108,7 +8121,7 @@ static inline struct energy_env *get_eenv(struct task_struct *p, int prev_cpu)
 	 * during energy calculation, but unboosted task
 	 * util for group utilization calculations
 	 */
-	eenv->util_delta = task_util_est(p);
+	eenv->util_delta = uclamp_task_util(p);
 	eenv->util_delta_boosted = boosted_task_util(p);
 
 	cpumask_and(&cpumask_possible_cpus, &p->cpus_allowed, cpu_online_mask);
@@ -8210,8 +8223,11 @@ static int find_energy_efficient_cpu(struct sched_domain *sd,
 	int placement_boost = task_boost_policy(p);
 	u64 start_t = 0;
 	int next_cpu = -1, backup_cpu = -1;
+	int min_cap_cpu = cpu_rq(prev_cpu)->rd->min_cap_orig_cpu;
+	bool uclamp_big = uclamp_boosted(p) && (min_cap_cpu != -1) &&
+			  !task_fits_max(p, min_cap_cpu);
 	int boosted = (schedtune_task_boost(p) > 0 || per_task_boost(p) > 0 ||
-		       uclamp_boosted(p));
+		       uclamp_big);
 
 	fbt_env.fastpath = 0;
 	fbt_env.need_idle = 0;
