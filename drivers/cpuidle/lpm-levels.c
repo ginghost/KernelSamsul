@@ -1640,7 +1640,7 @@ static int cpuidle_register_cpu(struct cpuidle_driver *drv,
 
 static struct cpuidle_governor lpm_governor = {
 	.name =		"qcom",
-	.rating =	30,
+	.rating =	15,
 	.select =	lpm_cpuidle_select,
 };
 
@@ -1678,7 +1678,7 @@ static int cluster_cpuidle_register(struct lpm_cluster *cl)
 					cpu_level->name);
 			st->flags = 0;
 			st->exit_latency = cpu_level->pwr.exit_latency;
-			st->target_residency = 0;
+			st->target_residency = cpu_level->pwr.min_residency;
 			st->enter = lpm_cpuidle_enter;
 			if (i == lpm_cpu->nlevels - 1)
 				st->enter_s2idle = lpm_cpuidle_s2idle;
