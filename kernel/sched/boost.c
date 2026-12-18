@@ -11,7 +11,6 @@
  */
 
 #include "sched.h"
-#include "walt.h"
 #include <linux/of.h>
 #include <linux/sched/core_ctl.h>
 #include <trace/events/sched.h>

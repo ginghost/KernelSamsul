@@ -20,7 +20,6 @@
 #include <linux/math64.h>
 
 #include "sched.h"
-#include "walt.h"
 #include <trace/events/sched.h>
 
 static DEFINE_PER_CPU(u64, nr_prod_sum);

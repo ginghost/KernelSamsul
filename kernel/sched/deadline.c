@@ -16,12 +16,10 @@
  *                    Fabio Checconi <fchecconi@gmail.com>
  */
 #include "sched.h"
-#include "walt.h"
 
 #include <linux/slab.h>
 #include <uapi/linux/sched/types.h>
 
-#include "walt.h"
 
 struct dl_bandwidth def_dl_bandwidth;
 
@@ -2348,7 +2346,6 @@ const struct sched_class dl_sched_class = {
 
 	.update_curr		= update_curr_dl,
 #ifdef CONFIG_SCHED_WALT
-	.fixup_walt_sched_stats	= fixup_walt_sched_stats_common,
 #endif
 };
 

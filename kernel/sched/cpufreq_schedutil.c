@@ -15,7 +15,6 @@
 #include <trace/events/power.h>
 #include <linux/sched/sysctl.h>
 #include <linux/cpufreq.h>
-#include "walt.h"
 
 #define IOWAIT_BOOST_MIN	(SCHED_CAPACITY_SCALE / 8)
 
