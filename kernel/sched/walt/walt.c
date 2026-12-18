@@ -5619,3 +5619,18 @@ void sched_exit(struct task_struct *p)
 	remove_pipeline(wts);
 	remove_heavy(wts);
 }
+
+void sched_update_cpu_freq_min_max(const cpumask_t *cpus, u32 fmin, u32 fmax)
+{
+	int cpu;
+
+	if (unlikely(walt_disabled))
+		return;
+
+	for_each_cpu(cpu, cpus) {
+		struct walt_sched_cluster *cluster = cpu_cluster(cpu);
+
+		if (cluster)
+			cluster->max_mitigated_freq = fmax;
+	}
+}
