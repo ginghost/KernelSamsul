@@ -5609,3 +5609,7 @@ MODULE_SOFTDEP("pre: socinfo");
 #if IS_ENABLED(CONFIG_SCHED_WALT_DEBUG)
 MODULE_SOFTDEP("pre: sched-walt-debug");
 #endif
+void sched_exit(struct task_struct *p)
+{
+	sched_set_group_id(p, 0);
+}

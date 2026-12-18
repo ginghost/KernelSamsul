@@ -21,18 +21,6 @@ enum pause_client {
 	PAUSE_SBT	= 0x08,
 };
 
-#define NO_BOOST 0
-#define FULL_THROTTLE_BOOST 1
-#define CONSERVATIVE_BOOST 2
-#define RESTRAINED_BOOST 3
-#define STORAGE_BOOST 4
-#define BALANCE_BOOST 5
-#define FULL_THROTTLE_BOOST_DISABLE -1
-#define CONSERVATIVE_BOOST_DISABLE -2
-#define RESTRAINED_BOOST_DISABLE -3
-#define STORAGE_BOOST_DISABLE -4
-#define BALANCE_BOOST_DISABLE -5
-#define MAX_NUM_BOOST_TYPE (BALANCE_BOOST+1)
 
 #if IS_ENABLED(CONFIG_SCHED_WALT)
 
@@ -158,6 +146,7 @@ extern int walt_resume_cpus(struct cpumask *cpus, enum pause_client client);
 extern int walt_partial_pause_cpus(struct cpumask *cpus, enum pause_client client);
 extern int walt_partial_resume_cpus(struct cpumask *cpus, enum pause_client client);
 extern int sched_set_boost(int type);
+extern void sched_exit(struct task_struct *p);
 extern bool should_boost_bus_dcvs(void);
 extern cpumask_t walt_get_halted_cpus(void);
 
@@ -176,6 +165,7 @@ static inline void walt_set_cpus_taken(struct cpumask *set) { }
 static inline void walt_unset_cpus_taken(struct cpumask *unset) { }
 static inline cpumask_t walt_get_cpus_taken(void) { cpumask_t t = { CPU_BITS_NONE }; return t; }
 static inline int sched_set_boost(int type) { return -EINVAL; }
+static inline void sched_exit(struct task_struct *p) { }
 static inline bool should_boost_bus_dcvs(void) { return false; }
 static inline cpumask_t walt_get_halted_cpus(void) { cpumask_t t = { CPU_BITS_NONE }; return t; }
 static inline int walt_set_enforce_high_irq_cpus(struct cpumask *set) { return -EINVAL; }

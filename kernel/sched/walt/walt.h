@@ -47,6 +47,19 @@
 
 #undef get_wtg
 #define get_wtg(tg) (tg)
+#define NO_BOOST 0
+#define FULL_THROTTLE_BOOST 1
+#define CONSERVATIVE_BOOST 2
+#define RESTRAINED_BOOST 3
+#define STORAGE_BOOST 4
+#define BALANCE_BOOST 5
+#define FULL_THROTTLE_BOOST_DISABLE -1
+#define CONSERVATIVE_BOOST_DISABLE -2
+#define RESTRAINED_BOOST_DISABLE -3
+#define STORAGE_BOOST_DISABLE -4
+#define BALANCE_BOOST_DISABLE -5
+#define MAX_NUM_BOOST_TYPE (BALANCE_BOOST+1)
+
 #define walt_task_group task_group
 
 #define MSEC_TO_NSEC (1000000ULL)
