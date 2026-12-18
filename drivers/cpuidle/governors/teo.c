@@ -255,7 +255,7 @@ static int teo_select(struct cpuidle_driver *drv, struct cpuidle_device *dev,
 	 * Linux 6.1+ TEO utilization awareness: avoid deep idle states when
 	 * the CPU has high recent utilization to prevent wakeup latency spikes.
 	 */
-	util = cpu_util_freq(dev->cpu, NULL);
+	util = cpu_util(dev->cpu);
 	cpu_data->utilized = util > cpu_data->util_threshold;
 
 	cpu_data->sleep_length_ns = tick_nohz_get_sleep_length(&delta_tick);

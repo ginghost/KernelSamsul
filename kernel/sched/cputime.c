@@ -7,7 +7,6 @@
 #include <linux/sched/cputime.h>
 #include <linux/cpufreq_times.h>
 #include "sched.h"
-#include "walt.h"
 
 #ifdef CONFIG_IRQ_TIME_ACCOUNTING
 
@@ -87,10 +86,8 @@ void irqtime_account_irq(struct task_struct *curr)
 		account = false;
 
 	if (account)
-		sched_account_irqtime(cpu, curr, delta, wallclock);
-	else if (curr != this_cpu_ksoftirqd())
-		sched_account_irqstart(cpu, curr, wallclock);
-#endif
+		else if (curr != this_cpu_ksoftirqd())
+	#endif
 }
 EXPORT_SYMBOL_GPL(irqtime_account_irq);
 
