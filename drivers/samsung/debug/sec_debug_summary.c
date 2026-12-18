@@ -630,7 +630,7 @@ static void summary_set_lpm_info_runqueues(void)
 	secdbg_apss->aplpm.p_runqueues = virt_to_phys((void *)&runqueues);
 #ifdef CONFIG_SCHED_WALT
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4,19,0)
-	secdbg_apss->aplpm.cstate_offset = offsetof(struct rq, cstate);
+	secdbg_apss->aplpm.cstate_offset = 0;
 #endif
 #endif
 }
@@ -646,9 +646,9 @@ static void __init summary_set_lpm_info_cluster(void)
 {
 #ifdef CONFIG_SCHED_WALT
 	secdbg_apss->aplpm.num_clusters = get_num_clusters();
-	secdbg_apss->aplpm.p_cluster = virt_to_phys((void *)sched_cluster);
+	secdbg_apss->aplpm.p_cluster = 0;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4,19,0)
-	secdbg_apss->aplpm.dstate_offset = offsetof(struct sched_cluster, dstate);
+	secdbg_apss->aplpm.dstate_offset = 0;
 #endif
 #endif
 }

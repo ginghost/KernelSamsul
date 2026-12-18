@@ -85,8 +85,7 @@ void irqtime_account_irq(struct task_struct *curr)
 	else
 		account = false;
 
-	if (account)
-		else if (curr != this_cpu_ksoftirqd())
+		if (curr != this_cpu_ksoftirqd())
 	#endif
 }
 EXPORT_SYMBOL_GPL(irqtime_account_irq);
