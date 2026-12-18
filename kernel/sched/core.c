@@ -51,14 +51,6 @@
 
 DEFINE_PER_CPU_SHARED_ALIGNED(struct rq, runqueues);
 
-#ifdef CONFIG_SEC_DEBUG_SCHED_LOG
-void summary_set_lpm_info_runqueues(struct sec_debug_summary_data_apss *apss)
-{
-	pr_info("%s : 0x%llx\n", __func__, virt_to_phys((void *)&runqueues));
-	apss->aplpm.p_runqueues = virt_to_phys((void *)&runqueues);
-	apss->aplpm.cstate_offset = offsetof(struct rq, cstate);
-}
-#endif
 
 /*
  * Debugging: various feature bits
@@ -2763,6 +2755,8 @@ static void ttwu_queue(struct task_struct *p, int cpu, int wake_flags)
  */
 
 #ifdef CONFIG_SMP
+#endif /* CONFIG_SMP */
+
 /**
  * try_to_wake_up - wake up a thread
  * @p: the thread to be awakened
