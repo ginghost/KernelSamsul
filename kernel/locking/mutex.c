@@ -29,6 +29,17 @@
 #include <linux/debug_locks.h>
 #include <linux/osq_lock.h>
 #include <linux/delay.h>
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+extern void walt_alter_mutex_list_add(struct mutex *lock,
+				      struct mutex_waiter *waiter,
+				      struct list_head *list,
+				      bool *already_on_list);
+#else
+static inline void walt_alter_mutex_list_add(struct mutex *lock,
+					     struct mutex_waiter *waiter,
+					     struct list_head *list,
+					     bool *already_on_list) { }
+#endif
 
 #ifdef CONFIG_DEBUG_MUTEXES
 # include "mutex-debug.h"
@@ -794,8 +805,12 @@ __mutex_lock_common(struct mutex *lock, long state, unsigned int subclass,
 	lock_contended(&lock->dep_map, ip);
 
 	if (!use_ww_ctx) {
-		/* add waiting tasks to the end of the waitqueue (FIFO): */
-		list_add_tail(&waiter.list, &lock->wait_list);
+		bool already_on_list = false;
+
+		walt_alter_mutex_list_add(lock, &waiter, &lock->wait_list,
+					  &already_on_list);
+		if (!already_on_list)
+			list_add_tail(&waiter.list, &lock->wait_list);
 
 #ifdef CONFIG_DEBUG_MUTEXES
 		waiter.ww_ctx = MUTEX_POISON_WW_CTX;

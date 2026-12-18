@@ -28,6 +28,7 @@
 #include <linux/mm_types_task.h>
 #include <linux/task_io_accounting.h>
 #include <linux/android_kabi.h>
+#include <linux/sched/walt.h>
 
 /* task_struct member predeclarations (sorted alphabetically): */
 struct audit_context;
@@ -568,86 +569,18 @@ struct cpu_cycle_counter_cb {
 
 extern DEFINE_PER_CPU_READ_MOSTLY(int, sched_load_boost);
 
-#ifdef CONFIG_SCHED_WALT
-extern void sched_exit(struct task_struct *p);
+#if IS_ENABLED(CONFIG_SCHED_WALT)
 extern int register_cpu_cycle_counter_cb(struct cpu_cycle_counter_cb *cb);
-extern void sched_set_io_is_busy(int val);
 extern int sched_set_group_id(struct task_struct *p, unsigned int group_id);
 extern unsigned int sched_get_group_id(struct task_struct *p);
 extern int sched_set_init_task_load(struct task_struct *p, int init_load_pct);
 extern u32 sched_get_init_task_load(struct task_struct *p);
-extern void sched_update_cpu_freq_min_max(const cpumask_t *cpus, u32 fmin,
-					  u32 fmax);
-extern int sched_set_boost(int enable);
-extern void free_task_load_ptrs(struct task_struct *p);
-
-#define RAVG_HIST_SIZE_MAX  5
-#define NUM_BUSY_BUCKETS 10
-
-/* ravg represents frequency scaled cpu-demand of tasks */
-struct ravg {
-	/*
-	 * 'mark_start' marks the beginning of an event (task waking up, task
-	 * starting to execute, task being preempted) within a window
-	 *
-	 * 'sum' represents how runnable a task has been within current
-	 * window. It incorporates both running time and wait time and is
-	 * frequency scaled.
-	 *
-	 * 'sum_history' keeps track of history of 'sum' seen over previous
-	 * RAVG_HIST_SIZE windows. Windows where task was entirely sleeping are
-	 * ignored.
-	 *
-	 * 'demand' represents maximum sum seen over previous
-	 * sysctl_sched_ravg_hist_size windows. 'demand' could drive frequency
-	 * demand for tasks.
-	 *
-	 * 'curr_window_cpu' represents task's contribution to cpu busy time on
-	 * various CPUs in the current window
-	 *
-	 * 'prev_window_cpu' represents task's contribution to cpu busy time on
-	 * various CPUs in the previous window
-	 *
-	 * 'curr_window' represents the sum of all entries in curr_window_cpu
-	 *
-	 * 'prev_window' represents the sum of all entries in prev_window_cpu
-	 *
-	 * 'pred_demand' represents task's current predicted cpu busy time
-	 *
-	 * 'busy_buckets' groups historical busy time into different buckets
-	 * used for prediction
-	 *
-	 * 'demand_scaled' represents task's demand scaled to 1024
-	 */
-	u64 mark_start;
-	u32 sum, demand;
-	u32 coloc_demand;
-	u32 sum_history[RAVG_HIST_SIZE_MAX];
-	u32 *curr_window_cpu, *prev_window_cpu;
-	u32 curr_window, prev_window;
-	u16 active_windows;
-	u32 pred_demand;
-	u8 busy_buckets[NUM_BUSY_BUCKETS];
-	u16 demand_scaled;
-	u16 pred_demand_scaled;
-};
 #else
-static inline void sched_exit(struct task_struct *p) { }
 static inline int
 register_cpu_cycle_counter_cb(struct cpu_cycle_counter_cb *cb)
 {
 	return 0;
 }
-static inline void sched_set_io_is_busy(int val) {};
-
-static inline int sched_set_boost(int enable)
-{
-	return -EINVAL;
-}
-static inline void free_task_load_ptrs(struct task_struct *p) { }
-
-static inline void sched_update_cpu_freq_min_max(const cpumask_t *cpus,
-					u32 fmin, u32 fmax) { }
 #endif /* CONFIG_SCHED_WALT */
 
 struct sched_rt_entity {
@@ -844,22 +777,9 @@ struct task_struct {
 	struct sched_rt_entity		rt;
 	u64				 last_sleep_ts;
 
-	int				boost;
-	u64				boost_period;
-	u64				boost_expires;
-#ifdef CONFIG_SCHED_WALT
-	struct ravg ravg;
-	/*
-	 * 'init_load_pct' represents the initial task load assigned to children
-	 * of this task
-	 */
-	u32 init_load_pct;
-	u64 last_wake_ts;
-	u64 last_enqueued_ts;
-	struct related_thread_group *grp;
-	struct list_head grp_list;
-	u64 cpu_cycles;
-	bool misfit;
+	int				wake_q_count;
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	struct walt_task_struct		wts;
 #endif
 
 #ifdef CONFIG_CGROUP_SCHED
@@ -1458,84 +1378,6 @@ struct task_struct {
 	struct bpf_local_storage __rcu	*bpf_storage;
 	/* Used for BPF run context. */
 	struct bpf_run_ctx		*bpf_ctx;
-#endif
-#ifdef OPLUS_FEATURE_SCHED_ASSIST
-	int ux_state;
-	atomic64_t inherit_ux;
-	struct list_head ux_entry;
-	int ux_depth;
-	u64 enqueue_time;
-	u64 inherit_ux_start;
-	u64 sum_exec_baseline;
-	u64 total_exec;
-#ifdef CONFIG_OPLUS_UX_IM_FLAG
-	int ux_im_flag;
-#endif
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-        int lb_state;
-        int ld_flag;
-#endif
-#endif /* OPLUS_FEATURE_SCHED_ASSIST */
-#ifdef OPLUS_FEATURE_SCHED_ASSIST
-//#ifdef CONFIG_UXCHAIN_V2
-	int ux_once;
-	u64 get_mmlock_ts;
-	int get_mmlock;
-#endif
-#ifdef CONFIG_OPLUS_FEATURE_AUDIO_OPT
-	struct task_info oplus_task_info;
-#endif
-#ifdef CONFIG_LOCKING_PROTECT
-	struct list_head locking_entry;
-#endif
-#if IS_ENABLED(CONFIG_OPLUS_LOCKING_STRATEGY)
-	struct locking_info lkinfo;
-#endif
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	struct task_record record[OPLUS_NR_CPUS];	/* 2*u64 */
-	u8 total_cnt;
-	u8 top_app_cnt;
-	u8 non_topapp_cnt;
-#endif
-
-#ifdef OPLUS_FEATURE_HEALTHINFO
-#ifdef CONFIG_OPLUS_JANK_INFO
-	int jank_trace;
-	struct jank_monitor_info jank_info;
-	unsigned in_mutex:1;
-	unsigned in_downread:1;
-	unsigned in_downwrite:1;
-	unsigned in_futex:1;
-	unsigned in_binder:1;
-	unsigned in_epoll:1;
-#endif
-#endif /* OPLUS_FEATURE_HEALTHINFO */
-
-#ifdef CONFIG_OPLUS_FEATURE_TPP
-	int tpp_flag;
-#endif /* CONFIG_OPLUS_FEATURE_TPP */
-
-#ifdef CONFIG_OPLUS_FEATURE_IM
-	int im_flag;
-#endif
-#ifdef CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG
-	int abnormal_flag;
-#endif
-#ifdef CONFIG_OPLUS_FEATURE_TPD
-	int tpd;
-	int dtpd; /* dynamic tpd task */
-	int dtpdg; /* dynamic tpd task group */
-	int tpd_st; /* affinity decision from im */
-#endif
-#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
-	struct list_head fbg_list;
-	unsigned int fbg_state;
-	int fbg_depth;
-	bool fbg_running; /* task belongs to a group, and in running */
-	int preferred_cluster_id;
-#endif
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FDLEAK_CHECK)
-	unsigned int fdleak_flag;
 #endif
 
 	/*
@@ -2139,46 +1981,26 @@ extern long sched_getaffinity(pid_t pid, struct cpumask *mask);
 #define TASK_SIZE_OF(tsk)	TASK_SIZE
 #endif
 
-static inline u32 sched_get_wake_up_idle(struct task_struct *p)
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+static inline bool sched_get_wake_up_idle(struct task_struct *p)
 {
-	u32 enabled = p->flags & PF_WAKE_UP_IDLE;
-
-	return !!enabled;
+	return p->wts.wake_up_idle;
 }
 
-static inline int sched_set_wake_up_idle(struct task_struct *p,
-						int wake_up_idle)
+static inline int sched_set_wake_up_idle(struct task_struct *p, bool wake_up_idle)
 {
-	int enable = !!wake_up_idle;
-
-	if (enable)
-		p->flags |= PF_WAKE_UP_IDLE;
-	else
-		p->flags &= ~PF_WAKE_UP_IDLE;
-
+	p->wts.wake_up_idle = wake_up_idle;
 	return 0;
 }
 
-static inline u32 sched_get_low_latency(struct task_struct *p)
+static inline void set_wake_up_idle(bool wake_up_idle)
 {
-	return !!(p->flags & PF_LOW_LATENCY);
+	current->wts.wake_up_idle = wake_up_idle;
 }
-
-static inline int sched_set_low_latency(struct task_struct *p, int enable)
-{
-	if (enable)
-		p->flags |= PF_LOW_LATENCY;
-	else
-		p->flags &= ~PF_LOW_LATENCY;
-	return 0;
-}
-
-static inline void set_wake_up_idle(bool enabled)
-{
-	if (enabled)
-		current->flags |= PF_WAKE_UP_IDLE;
-	else
-		current->flags &= ~PF_WAKE_UP_IDLE;
-}
+#else
+static inline bool sched_get_wake_up_idle(struct task_struct *p) { return false; }
+static inline int sched_set_wake_up_idle(struct task_struct *p, bool wake_up_idle) { return 0; }
+static inline void set_wake_up_idle(bool wake_up_idle) { }
+#endif
 
 #endif

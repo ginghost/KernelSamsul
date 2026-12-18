@@ -11,7 +11,6 @@
 #include <linux/irq_work.h>
 #include "tune.h"
 
-#include "walt.h"
 
 int sched_rr_timeslice = RR_TIMESLICE;
 int sysctl_sched_rr_timeslice = (MSEC_PER_SEC * RR_TIMESLICE) / HZ;
@@ -1413,7 +1412,6 @@ enqueue_task_rt(struct rq *rq, struct task_struct *p, int flags)
 		rt_se->timeout = 0;
 
 	enqueue_rt_entity(rt_se, flags);
-	walt_inc_cumulative_runnable_avg(rq, p);
 
 	if (uclamp_is_used())
 		cpufreq_update_util(rq, SCHED_CPUFREQ_WALT | SCHED_CPUFREQ_FORCE_UPDATE);
@@ -1430,7 +1428,6 @@ static void dequeue_task_rt(struct rq *rq, struct task_struct *p, int flags)
 
 	update_curr_rt(rq);
 	dequeue_rt_entity(rt_se, flags);
-	walt_dec_cumulative_runnable_avg(rq, p);
 
 	if (uclamp_is_used())
 		cpufreq_update_util(rq, SCHED_CPUFREQ_WALT | SCHED_CPUFREQ_FORCE_UPDATE);
@@ -1500,6 +1497,15 @@ select_task_rq_rt(struct task_struct *p, int cpu, int sd_flag, int flags,
 	struct task_struct *curr;
 	struct rq *rq;
 	bool may_not_preempt;
+
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	if (likely(!walt_disabled)) {
+		int new_cpu = cpu;
+
+		walt_select_task_rq_rt(p, cpu, sd_flag, flags, &new_cpu);
+		return new_cpu;
+	}
+#endif
 
 	/* For anything but wake ups, just return the task_cpu */
 	if (sd_flag != SD_BALANCE_WAKE && sd_flag != SD_BALANCE_FORK)
@@ -1881,7 +1887,18 @@ static int find_lowest_rq(struct task_struct *task)
 	if (task->nr_cpus_allowed == 1)
 		return -1; /* No other targets possible */
 
-	if (!cpupri_find(&task_rq(task)->rd->cpupri, task, lowest_mask))
+	int ret = cpupri_find(&task_rq(task)->rd->cpupri, task, lowest_mask);
+
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	if (likely(!walt_disabled)) {
+		int best_cpu = -1;
+
+		walt_rt_find_lowest_rq(task, lowest_mask, ret, &best_cpu);
+		if (best_cpu != -1)
+			return best_cpu;
+	}
+#endif
+	if (!ret)
 		return -1; /* No targets found */
 
 	if (energy_aware())
@@ -2185,6 +2202,7 @@ static int rto_next_cpu(struct root_domain *rd)
 
 		/* When rto_cpu is -1 this acts like cpumask_first() */
 		cpu = cpumask_next(rd->rto_cpu, rd->rto_mask);
+		walt_rto_next_cpu(rd->rto_cpu, rd->rto_mask, &cpu);
 
 		rd->rto_cpu = cpu;
 
@@ -2635,7 +2653,6 @@ const struct sched_class rt_sched_class = {
 
 	.update_curr		= update_curr_rt,
 #ifdef CONFIG_SCHED_WALT
-	.fixup_walt_sched_stats	= fixup_walt_sched_stats_common,
 #endif
 
 #ifdef CONFIG_UCLAMP_TASK
