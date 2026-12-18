@@ -169,8 +169,8 @@ TRACE_EVENT(sched_enq_deq_task,
 		__entry->cpu_load	= task_rq(p)->cpu_load[0];
 		__entry->rt_nr_running	= task_rq(p)->rt.rt_nr_running;
 		__entry->cpus_allowed	= cpus_allowed;
-		__entry->demand		= task_load(p);
-		__entry->pred_demand	= task_pl(p);
+		__entry->demand		= p->wts.demand;
+		__entry->pred_demand	= p->wts.pred_demand_scaled;
 	),
 
 	TP_printk("cpu=%d %s comm=%s pid=%d prio=%d nr_running=%u cpu_load=%lu rt_nr_running=%u affine=%x demand=%u pred_demand=%u",
@@ -988,7 +988,7 @@ TRACE_EVENT(sched_load_cfs_rq,
 #ifdef CONFIG_SCHED_WALT
 		if (&cfs_rq->rq->cfs == cfs_rq) {
 			walt_util(__entry->util_walt,
-				  cfs_rq->rq->prev_runnable_sum);
+				  0);
 			if (!walt_disabled && sysctl_sched_use_walt_cpu_util)
 				__entry->util = __entry->util_walt;
 		}
@@ -1064,7 +1064,7 @@ TRACE_EVENT(sched_load_se,
 #ifdef CONFIG_SCHED_WALT
 		if (!se->my_q) {
 			struct task_struct *p = container_of(se, struct task_struct, se);
-			__entry->util_walt = p->ravg.demand / (sched_ravg_window >> SCHED_CAPACITY_SHIFT);
+			__entry->util_walt = p->wts.demand / (sched_ravg_window >> SCHED_CAPACITY_SHIFT);
 			if (!walt_disabled && sysctl_sched_use_walt_task_util)
 				__entry->util = __entry->util_walt;
 		}
@@ -1171,7 +1171,7 @@ TRACE_EVENT(core_ctl_set_busy,
 		__entry->busy = busy;
 		__entry->old_is_busy = old_is_busy;
 		__entry->is_busy = is_busy;
-		__entry->high_irqload = sched_cpu_high_irqload(cpu);
+		__entry->high_irqload = 0;
 	),
 	TP_printk("cpu=%u, busy=%u, old_is_busy=%u, new_is_busy=%u high_irqload=%d",
 		  __entry->cpu, __entry->busy, __entry->old_is_busy,
@@ -1483,16 +1483,16 @@ TRACE_EVENT(sched_cpu_util,
 		__entry->cpu			= cpu;
 		__entry->nr_running		= cpu_rq(cpu)->nr_running;
 		__entry->cpu_util		= cpu_util(cpu);
-		__entry->cpu_util_cum		= cpu_util_cum(cpu, 0);
+		__entry->cpu_util_cum		= cpu_util_cum(cpu);
 		__entry->capacity_curr		= capacity_curr_of(cpu);
 		__entry->capacity		= capacity_of(cpu);
 		__entry->capacity_orig		= capacity_orig_of(cpu);
 		__entry->idle_state		= idle_get_state_idx(cpu_rq(cpu));
-		__entry->irqload		= sched_irqload(cpu);
+		__entry->irqload		= 0ULL;
 		__entry->online			= cpu_online(cpu);
 		__entry->isolated		= cpu_isolated(cpu);
 		__entry->reserved		= is_reserved(cpu);
-		__entry->high_irq_load		= sched_cpu_high_irqload(cpu);
+		__entry->high_irq_load		= 0;
 	),
 
 	TP_printk("cpu=%d nr_running=%d cpu_util=%ld cpu_util_cum=%ld capacity_curr=%u capacity=%u capacity_orig=%u idle_state=%d irqload=%llu online=%u, isolated=%u, reserved=%u, high_irq_load=%u",

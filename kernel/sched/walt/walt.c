@@ -5611,5 +5611,11 @@ MODULE_SOFTDEP("pre: sched-walt-debug");
 #endif
 void sched_exit(struct task_struct *p)
 {
+	struct walt_task_struct *wts = task_wts(p);
+
 	sched_set_group_id(p, 0);
+	if (unlikely(walt_disabled))
+		return;
+	remove_pipeline(wts);
+	remove_heavy(wts);
 }

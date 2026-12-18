@@ -22,6 +22,8 @@ enum pause_client {
 };
 
 
+#define MAX_NUM_BOOST_TYPE 6
+
 #if IS_ENABLED(CONFIG_SCHED_WALT)
 
 #define MAX_CPUS_PER_CLUSTER 6
