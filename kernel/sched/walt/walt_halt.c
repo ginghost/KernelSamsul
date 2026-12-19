@@ -4,7 +4,7 @@
  */
 #include <linux/cpu.h>
 #include <linux/cpumask.h>
-#include <linux/sched/isolation.h>
+#include <linux/sched/nohz.h>
 #include <walt.h>
 #include "trace.h"
 

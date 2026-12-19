@@ -5597,3 +5597,63 @@ void sched_update_cpu_freq_min_max(const cpumask_t *cpus, u32 fmin, u32 fmax)
 			cluster->max_mitigated_freq = fmax;
 	}
 }
+
+/* Direct 4.14 <-> 6.6 Runtime Bridges (replacing Android Vendor Hooks) */
+void walt_enqueue_task(struct rq *rq, struct task_struct *p)
+{
+	android_rvh_enqueue_task(NULL, rq, p, 0);
+}
+
+void walt_dequeue_task(struct rq *rq, struct task_struct *p)
+{
+	android_rvh_dequeue_task(NULL, rq, p, 0);
+}
+
+void walt_try_to_wake_up(struct task_struct *p)
+{
+	android_rvh_try_to_wake_up(NULL, p);
+}
+
+void walt_scheduler_tick(void)
+{
+	struct rq *rq = this_rq();
+
+	android_rvh_tick_entry(NULL, rq);
+	android_vh_scheduler_tick(NULL, rq);
+}
+
+void walt_schedule(struct task_struct *prev, struct task_struct *next, bool preempt)
+{
+	android_rvh_schedule(NULL, prev, next, preempt);
+}
+
+void walt_sched_fork(struct task_struct *p)
+{
+	android_rvh_sched_fork_init(NULL, p);
+}
+
+void walt_init_new_task_load(struct task_struct *p)
+{
+	android_rvh_new_task_stats(NULL, p);
+}
+
+void walt_init_tg(struct task_group *tg)
+{
+	android_rvh_cpu_cgroup_online(NULL, &tg->css);
+}
+
+void walt_init_topapp_tg(struct task_group *tg)
+{
+	android_rvh_cpu_cgroup_online(NULL, &tg->css);
+}
+
+void walt_init_foreground_tg(struct task_group *tg)
+{
+	android_rvh_cpu_cgroup_online(NULL, &tg->css);
+}
+
+void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
+				   u16 updated_demand_scaled,
+				   u16 updated_pred_demand_scaled)
+{
+}
