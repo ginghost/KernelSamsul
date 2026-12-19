@@ -156,7 +156,7 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 		}
 
 		/* Find suitable destination for @next */
-		dest_cpu = select_fallback_rq(dead_rq->cpu, next);
+		dest_cpu = select_fallback_rq(dead_rq->cpu, next, false);
 
 		if (cpu_of(rq) != dest_cpu && !is_per_cpu_kthread(next)) {
 			/* only perform a required migration */
