@@ -301,7 +301,7 @@ int cpupri_find_fitness(struct cpupri *cp, struct task_struct *p,
 	BUG_ON(task_pri >= CPUPRI_NR_PRIORITIES);
 
 	for (idx = 0; idx < task_pri; idx++) {
-		struct cpupri_vec *vec  = &cp->pri_to_vec[idx];
+		struct cpupri_vec *vec  = &cp->pri_to_cpu[idx];
 		int skip = 0;
 
 		if (!atomic_read(&(vec)->count))
