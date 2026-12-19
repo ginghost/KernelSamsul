@@ -1281,7 +1281,9 @@ static struct attribute *waltgov_attrs[] = {
 	&zone_max_util_pct.attr,
 	NULL
 };
-ATTRIBUTE_GROUPS(waltgov);
+static struct attribute_group waltgov_attr_group = {
+	.attrs = waltgov_attrs,
+};
 
 static struct kobj_type waltgov_tunables_ktype = {
 	.sysfs_ops = &governor_sysfs_ops,

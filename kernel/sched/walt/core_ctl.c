@@ -308,6 +308,7 @@ static ssize_t show_enable(const struct cluster_data *state, char *buf)
 
 static ssize_t show_need_cpus(const struct cluster_data *state, char *buf)
 {
+	cpumask_t local_cpus;
 	return scnprintf(buf, PAGE_SIZE, "%u\n", state->need_cpus);
 }
 
@@ -642,7 +643,9 @@ static struct attribute *default_attrs[] = {
 	&assist_cpu_min_misfit.attr,
 	NULL
 };
-ATTRIBUTE_GROUPS(default);
+static struct attribute_group default_attr_group = {
+	.attrs = default_attrs,
+};
 
 #define to_cluster_data(k) container_of(k, struct cluster_data, kobj)
 #define to_attr(a) container_of(a, struct core_ctl_attr, attr)
@@ -1414,7 +1417,6 @@ void sbt_ctl_check(u32 wakeup_ctr_sum)
 {
 	static int prev_is_sbt_windows;
 	now_is_sbt = core_ctl_is_sbt(prev_is_sbt_windows, wakeup_ctr_sum);
-	cpumask_t local_cpus;
 
 	/* if there are cpus to adjust */
 	if (cpumask_weight(&cpus_for_sbt_pause) != 0) {
