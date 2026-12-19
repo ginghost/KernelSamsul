@@ -694,7 +694,7 @@ extern u64 walt_sched_clock(void);
 
 static inline bool cpu_busy_with_softirqs(int cpu)
 {
-	u32 softirqs = per_cpu(irq_stat.__softirq_pending, cpu) & SOFTIRQ_STOP_IDLE_MASK;
+	u32 softirqs = irq_stat[cpu].__softirq_pending & SOFTIRQ_STOP_IDLE_MASK;
 	struct task_struct *softirqd = per_cpu(ksoftirqd, cpu);
 
 	if (softirqd && softirqd->on_rq)
