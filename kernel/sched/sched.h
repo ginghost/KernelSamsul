@@ -51,16 +51,6 @@ struct rq;
 struct cpuidle_state;
 
 extern unsigned int sched_capacity_margin_up[WALT_NR_CPUS];
-static inline bool __cpu_overutilized(int cpu, int delta)
-{
-	return (capacity_orig_of(cpu) * 1024) <
-		((cpu_util(cpu) + delta) * sched_capacity_margin_up[cpu]);
-}
-
-static inline bool cpu_overutilized(int cpu)
-{
-	return __cpu_overutilized(cpu, 0);
-}
 extern unsigned int sched_capacity_margin_down[WALT_NR_CPUS];
 
 #if IS_ENABLED(CONFIG_SCHED_WALT)
@@ -2021,6 +2011,17 @@ static inline unsigned long cpu_util(int cpu)
 		util = max(util, READ_ONCE(cfs_rq->avg.util_est.enqueued));
 
 	return min_t(unsigned long, util, capacity_orig_of(cpu));
+}
+
+static inline bool __cpu_overutilized(int cpu, int delta)
+{
+	return (capacity_orig_of(cpu) * 1024) <
+		((cpu_util(cpu) + delta) * sched_capacity_margin_up[cpu]);
+}
+
+static inline bool cpu_overutilized(int cpu)
+{
+	return __cpu_overutilized(cpu, 0);
 }
 
 static inline unsigned long cpu_util_cum(int cpu)
