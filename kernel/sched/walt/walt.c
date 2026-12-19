@@ -5637,3 +5637,8 @@ void walt_init_new_task_load(struct task_struct *p)
 	android_rvh_new_task_stats(NULL, p);
 }
 
+
+u64 sched_ktime_clock(void)
+{
+	return ktime_get_ns();
+}

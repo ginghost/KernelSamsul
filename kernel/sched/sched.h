@@ -2548,6 +2548,7 @@ static inline int sched_rt_runnable(struct rq *rq)
 	return rq->rt.rt_nr_running > 0;
 }
 extern struct task_struct *pick_migrate_task(struct rq *rq);
+extern void balance_callback(struct rq *rq);
 extern int select_fallback_rq(int cpu, struct task_struct *p, bool allow_iso);
 extern struct rq *__migrate_task(struct rq *rq, struct rq_flags *rf, struct task_struct *p, int dest_cpu);
 extern void walt_sched_init_rq(struct rq *rq);

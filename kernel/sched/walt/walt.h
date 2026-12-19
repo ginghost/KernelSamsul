@@ -682,7 +682,6 @@ DECLARE_PER_CPU(u64, rt_task_arrival_time);
 extern bool cpus_halted_by_client(struct cpumask *cpus, enum pause_client client);
 extern u64 walt_sched_clock(void);
 extern unsigned int sysctl_sched_walt_cpu_high_irqload;
-static inline u64 sched_ktime_clock(void) { return ktime_get_ns(); }
 
 
 #ifndef INIT_CSD

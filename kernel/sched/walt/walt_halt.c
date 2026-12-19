@@ -212,7 +212,7 @@ static int drain_rq_cpu_stop(void *data)
 	 * the default (0 or balance_push_callback);
 	 */
 	wrq->enqueue_counter = 0;
-	__balance_callbacks(rq);
+	balance_callback(rq);
 	if (wrq->enqueue_counter && cpumask_test_cpu(cpu_of(rq), cpu_halt_mask))
 		WALT_BUG(WALT_BUG_BRINGUP, NULL, "cpu: %d task was re-enqueued",
 			 cpu_of(rq));
