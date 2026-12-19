@@ -703,4 +703,9 @@ static inline bool cpu_busy_with_softirqs(int cpu)
 	return softirqs != 0;
 }
 
+
+extern int cpupri_find_fitness(struct cpupri *cp, struct task_struct *p,
+			       struct cpumask *lowest_mask,
+			       bool (*fitness_fn)(struct task_struct *p, int cpu));
+
 #endif /* _WALT_H */
