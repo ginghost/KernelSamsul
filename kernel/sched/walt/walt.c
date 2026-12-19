@@ -5642,3 +5642,9 @@ u64 sched_ktime_clock(void)
 {
 	return ktime_get_ns();
 }
+
+u64 sched_get_cpu_last_busy_time(int cpu)
+{
+	return per_cpu(walt_rq, cpu).window_start;
+}
+EXPORT_SYMBOL_GPL(sched_get_cpu_last_busy_time);

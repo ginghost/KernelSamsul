@@ -130,3 +130,15 @@ u32 sched_cpu_legacy_freq(int cpu)
 {
 	return cpu_cluster(cpu) ? cpu_cluster(cpu)->cur_freq : 0;
 }
+
+int register_cpu_cycle_counter_cb(struct cpu_cycle_counter_cb *cb)
+{
+	if (!cb || !cb->get_cpu_cycle_counter)
+		return -EINVAL;
+
+	walt_get_cycle_counts_cb = cb->get_cpu_cycle_counter;
+	use_cycle_counter = true;
+	complete(&walt_get_cycle_counts_cb_completion);
+	return 0;
+}
+EXPORT_SYMBOL_GPL(register_cpu_cycle_counter_cb);

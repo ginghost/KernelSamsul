@@ -1553,7 +1553,7 @@ static int sched_wake_up_idle_show(struct seq_file *m, void *v)
 	if (!p)
 		return -ESRCH;
 
-	seq_printf(m, "%d\n", sched_get_wake_up_idle(p));
+	seq_printf(m, "%d\n", p->wts.wake_up_idle);
 
 	put_task_struct(p);
 
@@ -1585,7 +1585,7 @@ sched_wake_up_idle_write(struct file *file, const char __user *buf,
 	if (!p)
 		return -ESRCH;
 
-	err = sched_set_wake_up_idle(p, wake_up_idle);
+	err = ({ p->wts.wake_up_idle = wake_up_idle; 0; });
 
 	put_task_struct(p);
 
@@ -1619,7 +1619,7 @@ static int sched_init_task_load_show(struct seq_file *m, void *v)
 	if (!p)
 		return -ESRCH;
 
-	seq_printf(m, "%d\n", sched_get_init_task_load(p));
+	seq_printf(m, "%d\n", p->wts.init_load_pct);
 
 	put_task_struct(p);
 
@@ -1651,7 +1651,7 @@ sched_init_task_load_write(struct file *file, const char __user *buf,
 	if (!p)
 		return -ESRCH;
 
-	err = sched_set_init_task_load(p, init_task_load);
+	err = ({ if (init_task_load < 0 || init_task_load > 100) -EINVAL; else { p->wts.init_load_pct = init_task_load; 0; } });
 
 	put_task_struct(p);
 
