@@ -538,6 +538,23 @@ static inline unsigned int walt_debug_initial_values(void) { return 0; }
 
 extern atomic64_t walt_irq_work_lastq_ws;
 
+struct walt_cpu_load {
+	unsigned long	nl;
+	unsigned long	pl;
+	bool		rtgb_active;
+	u64		ws;
+	bool		ed_active;
+	bool		trailblazer_state;
+};
+
+static inline bool walt_feat(int bit)
+{
+	return !!(debugfs_walt_features & bit);
+}
+
+#define CPUFREQ_REASON_TRAILBLAZER_CPU_BIT	BIT(15)
+extern unsigned long cpu_util_freq_walt(int cpu, struct walt_cpu_load *walt_load, unsigned int *reason);
+
 #define CPUFREQ_REASON_FREQ_AGR_BIT		BIT(0)
 #define CPUFREQ_REASON_KSOFTIRQD_BIT		BIT(1)
 #define CPUFREQ_REASON_TT_LOAD_BIT		BIT(2)
