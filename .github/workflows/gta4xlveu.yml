@@ -1,0 +1,14 @@
+name: dummy
+
+on:
+  workflow_dispatch:
+
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Peringatan jika salah pilih branch
+        run: |
+          echo "File ini hanya dummy pancingan di default branch."
+          echo "Silakan pilih branch kerja Anda (misal: dev/staging) pada menu dropdown 'Use workflow from'."
+          exit 1
