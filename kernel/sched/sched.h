@@ -2597,6 +2597,7 @@ extern void walt_sched_newidle_balance(struct rq *this_rq, struct rq_flags *rf,
 extern void walt_nohz_balancer_kick(struct rq *rq, unsigned int *flags, int *done);
 extern void walt_find_new_ilb(struct cpumask *nohz_idle_cpus_mask, int *ilb);
 extern void walt_do_sched_yield_before(long *skip);
+extern void walt_do_sched_yield(void *unused, struct rq *rq);
 extern void walt_select_task_rq_rt(struct task_struct *task, int cpu,
 				   int sd_flag, int wake_flags, int *new_cpu);
 extern void walt_rt_find_lowest_rq(struct task_struct *task, struct cpumask *lowest_mask,
