@@ -569,6 +569,14 @@ extern void core_ctl_check(u64 window_start, u32 wakeup_ctr_sum);
 extern int core_ctl_set_cluster_boost(int idx, bool boost);
 extern void account_yields(u64 wallclock);
 extern bool is_sched_lib_task(void);
+struct sched_avg_stats {
+	int nr;
+	int nr_misfit;
+	int nr_max;
+	int nr_scaled;
+	int nr_trailblazer;
+};
+
 extern struct sched_avg_stats *sched_get_nr_running_avg(void);
 extern unsigned int sched_get_cpu_util_pct(int cpu);
 extern unsigned int sched_get_cluster_util_pct(struct walt_sched_cluster *cluster);

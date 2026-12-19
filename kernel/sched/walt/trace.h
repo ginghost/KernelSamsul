@@ -12,6 +12,8 @@
 
 #include <linux/tracepoint.h>
 
+struct cpufreq_policy;
+
 #include "walt.h"
 
 struct rq;
