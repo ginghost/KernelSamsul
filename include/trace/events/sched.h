@@ -1215,13 +1215,6 @@ TRACE_EVENT(sched_boost_task,
 /*
  * Tracepoint for system overutilized flag
  */
-struct sched_domain;
-
-	),
-
-	TP_printk("overutilized=%d sd_span=%s",
-		__entry->overutilized ? 1 : 0, __entry->cpulist)
-);
 
 /*
  * Tracepoint for find_best_target
