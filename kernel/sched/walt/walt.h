@@ -33,10 +33,11 @@
 #define raw_spin_rq_unlock_irqrestore(rq, flags) raw_spin_unlock_irqrestore(&(rq)->lock, flags)
 #define walt_lockdep_assert_rq(rq, p) lockdep_assert_held(&(rq)->lock)
 #define walt_get_idle_exit_latency(rq) ({ struct cpuidle_state *s = idle_get_state(rq); s ? s->exit_latency : 0; })
-#define arch_scale_cpu_capacity(cpu) arch_scale_cpu_capacity(NULL, cpu)
-#define arch_scale_freq_capacity(cpu) arch_scale_freq_capacity(NULL, cpu)
+#undef arch_scale_cpu_capacity
+#define arch_scale_cpu_capacity(cpu) topology_get_cpu_scale(NULL, cpu)
+#undef arch_scale_freq_capacity
+#define arch_scale_freq_capacity(cpu) topology_get_freq_scale(NULL, cpu)
 #define arch_scale_thermal_pressure(cpu) (arch_scale_cpu_capacity(cpu) - capacity_orig_of(cpu))
-#define topology_core_id(cpu) cpu_topology[cpu].core_id
 #define sched_cpu_high_irqload(cpu) (per_cpu(walt_rq, cpu).avg_irqload >= sysctl_sched_walt_cpu_high_irqload)
 #define sched_irqload(cpu) per_cpu(walt_rq, cpu).avg_irqload
 #define walt_fair_task(p) ((p)->sched_class == &fair_sched_class)
@@ -58,7 +59,6 @@
 #define RESTRAINED_BOOST_DISABLE -3
 #define STORAGE_BOOST_DISABLE -4
 #define BALANCE_BOOST_DISABLE -5
-#define MAX_NUM_BOOST_TYPE (BALANCE_BOOST+1)
 
 #define walt_task_group task_group
 
@@ -286,6 +286,7 @@ enum {
 #define FRAME60_WINDOW_NSEC			16666666ULL
 
 #define WALT_TRAILBLAZER_BIT			BIT(0)
+#define WALT_IDLE_TASK_BIT			BIT(1)
 #define MIN_UTIL_FOR_STORAGE_BALANCING		700
 #define ASYMCAP_BOOST(cpu) (sysctl_sched_asymcap_boost && !is_min_possible_cluster_cpu(cpu))
 
@@ -312,6 +313,12 @@ extern unsigned int sched_ravg_window;
 extern unsigned int sched_load_granule;
 extern unsigned int walt_rotation_enabled;
 extern unsigned int sched_boost_type;
+enum sched_boost_policy {
+	SCHED_BOOST_NONE,
+	SCHED_BOOST_ON_BIG,
+	SCHED_BOOST_ON_ALL,
+};
+
 extern enum sched_boost_policy boost_policy;
 extern unsigned int trailblazer_floor_freq[MAX_CLUSTERS];
 extern unsigned int freq_cap[MAX_FREQ_CAP][MAX_CLUSTERS];
