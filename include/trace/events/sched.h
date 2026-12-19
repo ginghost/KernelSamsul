@@ -1377,6 +1377,33 @@ TRACE_EVENT(sched_preempt_disable,
 				__entry->caddr2, __entry->caddr3)
 );
 
+
+TRACE_EVENT(sched_isolate,
+
+	TP_PROTO(unsigned int requested_cpu, unsigned int isolated_cpus,
+		unsigned int start_time, unsigned char isolate),
+
+	TP_ARGS(requested_cpu, isolated_cpus, start_time, isolate),
+
+	TP_STRUCT__entry(
+		__field(unsigned int, requested_cpu)
+		__field(unsigned int, isolated_cpus)
+		__field(unsigned int, time)
+		__field(unsigned char, isolate)
+	),
+
+	TP_fast_assign(
+		__entry->requested_cpu = requested_cpu;
+		__entry->isolated_cpus = isolated_cpus;
+		__entry->time = jiffies_to_usecs(jiffies) - start_time;
+		__entry->isolate = isolate;
+	),
+
+	TP_printk("iso=%d requested_cpu=%d isolated_cpus=0x%x time=%u us",
+		__entry->isolate, __entry->requested_cpu,
+		__entry->isolated_cpus, __entry->time)
+);
+
 #endif /* _TRACE_SCHED_H */
 
 /* This part must be outside protection */
