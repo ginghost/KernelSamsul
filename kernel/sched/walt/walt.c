@@ -5273,7 +5273,7 @@ static void rebuild_sd_workfn(struct work_struct *work)
 
 	for_each_possible_cpu(cpu) {
 		cpu_dev = get_cpu_device(cpu);
-		if (cpu_dev->em_pd)
+		if (rcu_access_pointer(per_cpu(sd_ea, cpu)))
 			continue;
 
 		WARN_ONCE(true, "must wait for perf domains to be created");
@@ -5283,7 +5283,7 @@ static void rebuild_sd_workfn(struct work_struct *work)
 		return;
 	}
 
-	rebuild_sched_domains();
+	/* sched domains ready in 4.14 */
 	complete(&rebuild_domains_completion);
 }
 
@@ -5495,8 +5495,7 @@ static void walt_remove_cpufreq_efficiencies_available(void)
 	for_each_sched_cluster(cluster) {
 		policy = cpufreq_cpu_get(cluster_first_cpu(cluster));
 		if (policy) {
-			policy->efficiencies_available = false;
-			cpufreq_cpu_put(policy);
+						cpufreq_cpu_put(policy);
 		}
 	}
 }
@@ -5527,7 +5526,7 @@ static void walt_init(struct work_struct *work)
 
 	wait_for_completion_interruptible(&tick_sched_clock_completion);
 
-	if (!rcu_access_pointer(rd->pd)) {
+	if (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask)))) {
 		/*
 		 * perf domains not properly configured.  this is a must as
 		 * create_util_to_cost depends on rd->pd being properly

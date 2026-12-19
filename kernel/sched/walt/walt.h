@@ -311,7 +311,7 @@ static inline void soc_feat_unset(int bit) { __clear_bit(bit, &soc_flags); }
 static inline bool soc_feat(int bit) { return test_bit(bit, &soc_flags); }
 
 extern unsigned int debugfs_walt_features;
-extern unsigned int walt_disabled;
+extern bool walt_disabled;
 extern int num_sched_clusters;
 extern cpumask_t **cpu_array;
 extern struct walt_sched_cluster *sched_cluster[WALT_NR_CPUS];
@@ -656,5 +656,9 @@ static inline unsigned int uclamp_rq_get(struct rq *rq, enum uclamp_id clamp_id)
 
 extern bool now_is_sbt;
 extern bool smart_freq_init_done;
+
+
+extern void walt_cfs_deactivate_mvp_task(struct rq *rq, struct task_struct *p);
+DECLARE_PER_CPU(u64, rt_task_arrival_time);
 
 #endif /* _WALT_H */
