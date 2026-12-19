@@ -642,9 +642,6 @@ static struct attribute *default_attrs[] = {
 	&assist_cpu_min_misfit.attr,
 	NULL
 };
-static struct attribute_group default_attr_group = {
-	.attrs = default_attrs,
-};
 
 #define to_cluster_data(k) container_of(k, struct cluster_data, kobj)
 #define to_attr(a) container_of(a, struct core_ctl_attr, attr)
@@ -1419,6 +1416,7 @@ void sbt_ctl_check(u32 wakeup_ctr_sum)
 
 	/* if there are cpus to adjust */
 	if (cpumask_weight(&cpus_for_sbt_pause) != 0) {
+		cpumask_t local_cpus;
 
 		if (prev_is_sbt == now_is_sbt) {
 			if (prev_is_sbt_windows < sysctl_sched_sbt_delay_windows)
@@ -1429,9 +1427,7 @@ void sbt_ctl_check(u32 wakeup_ctr_sum)
 		if (now_is_sbt && prev_is_sbt_windows-- > 0)
 			return;
 
-		cpumask_t local_cpus;
-
-		cpumask_copy(&local_cpus, &cpus_for_sbt_pause);
+			cpumask_copy(&local_cpus, &cpus_for_sbt_pause);
 
 		if (!prev_is_sbt && now_is_sbt)
 			/*sbt entry*/

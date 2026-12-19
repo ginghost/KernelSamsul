@@ -14,14 +14,13 @@ static struct dentry *debugfs_walt;
 static ssize_t counter_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
 {
 	char buffer[1024];
-	int len = 0;
+	int len = 0, i;
 
 	len += scnprintf(buffer, sizeof(buffer),
 			"walt_sched_yield_counter %u\n"
 			"walt_yield_to_sleep_counter ",
 			walt_sched_yield_counter);
 
-	int i;
 	for (i = 0; i < WALT_NR_CPUS; i++)
 		len += snprintf(buffer + len, sizeof(buffer) - len, "%u ",
 				per_cpu(walt_yield_to_sleep, i));
