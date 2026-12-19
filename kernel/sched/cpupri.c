@@ -290,3 +290,42 @@ bool cpupri_check_rt(void)
 
 	return cpu_rq(cpu)->rd->cpupri.cpu_to_pri[cpu] > CPUPRI_NORMAL;
 }
+
+int cpupri_find_fitness(struct cpupri *cp, struct task_struct *p,
+			struct cpumask *lowest_mask,
+			bool (*fitness_fn)(struct task_struct *p, int cpu))
+{
+	int task_pri = convert_prio(p->prio);
+	int idx, cpu;
+
+	BUG_ON(task_pri >= CPUPRI_NR_PRIORITIES);
+
+	for (idx = 0; idx < task_pri; idx++) {
+		struct cpupri_vec *vec  = &cp->pri_to_vec[idx];
+		int skip = 0;
+
+		if (!atomic_read(&(vec)->count))
+			continue;
+
+		cpumask_and(lowest_mask, &p->cpus_allowed, vec->mask);
+
+		if (fitness_fn) {
+			for_each_cpu(cpu, lowest_mask) {
+				if (!fitness_fn(p, cpu)) {
+					cpumask_clear_cpu(cpu, lowest_mask);
+					skip = 1;
+				}
+			}
+		}
+
+		if (cpumask_any(lowest_mask) >= nr_cpu_ids) {
+			if (skip)
+				continue;
+			return 0;
+		}
+
+		return 1;
+	}
+
+	return 0;
+}
