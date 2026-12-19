@@ -56,7 +56,7 @@ static u64 last_input_time;
 #define MIN_INPUT_INTERVAL (150 * USEC_PER_MSEC)
 
 
-static void boost_adjust_notify(struct cpufreq_policy *policy)
+static void __maybe_unused boost_adjust_notify(struct cpufreq_policy *policy)
 {
 	unsigned int cpu = policy->cpu;
 	struct cpu_sync *s = &per_cpu(sync_info, cpu);

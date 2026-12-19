@@ -86,7 +86,7 @@ bool is_sched_lib_task(void)
 	return false;
 }
 
-static void android_rvh_show_max_freq(void *unused, struct cpufreq_policy *policy,
+static void __maybe_unused android_rvh_show_max_freq(void *unused, struct cpufreq_policy *policy,
 				     unsigned int *max_freq)
 {
 	if (!cpuinfo_max_freq_cached)
@@ -99,7 +99,7 @@ static void android_rvh_show_max_freq(void *unused, struct cpufreq_policy *polic
 		*max_freq = cpuinfo_max_freq_cached << 1;
 }
 
-static void android_rvh_cpu_capacity_show(void *unused,
+static void __maybe_unused android_rvh_cpu_capacity_show(void *unused,
 		unsigned long *capacity, int cpu)
 {
 	if (!soc_sched_lib_name_capacity)

@@ -69,7 +69,7 @@ u64 walt_cpu_cycle_counter(int cpu, u64 wc)
 	return cycles;
 }
 
-static void walt_cpufreq_transition(void *unused, struct cpufreq_policy *policy)
+static void __maybe_unused walt_cpufreq_transition(void *unused, struct cpufreq_policy *policy)
 {
 	int i;
 	struct walt_cpu_cycle *wcc;

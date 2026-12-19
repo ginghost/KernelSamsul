@@ -21,7 +21,8 @@ static ssize_t counter_read(struct file *file, char __user *buf, size_t count, l
 			"walt_yield_to_sleep_counter ",
 			walt_sched_yield_counter);
 
-	for (int i = 0; i < WALT_NR_CPUS; i++)
+	int i;
+	for (i = 0; i < WALT_NR_CPUS; i++)
 		len += snprintf(buffer + len, sizeof(buffer) - len, "%u ",
 				per_cpu(walt_yield_to_sleep, i));
 	len += snprintf(buffer + len, sizeof(buffer) - len, "\n");

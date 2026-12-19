@@ -799,4 +799,9 @@ static inline int walt_find_and_choose_cluster_packing_cpu(int start_cpu, struct
 	return packing_cpu;
 }
 
+
+extern void rt_task_arrival_marker(void *unused, bool preempt, struct task_struct *prev, struct task_struct *next, unsigned int prev_state);
+extern void long_running_rt_task_notifier(void *unused, struct rq *rq);
+extern void walt_do_sched_yield(void *unused, struct rq *rq);
+
 #endif /* _WALT_H */

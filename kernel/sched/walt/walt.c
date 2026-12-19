@@ -3752,7 +3752,7 @@ void walt_kick_cpu(int cpu)
 }
 
 
-static void android_rvh_cpu_cgroup_online(void *unused, struct cgroup_subsys_state *css)
+static void __maybe_unused android_rvh_cpu_cgroup_online(void *unused, struct cgroup_subsys_state *css)
 {
 	if (unlikely(walt_disabled))
 		return;
@@ -4763,7 +4763,7 @@ static void android_rvh_account_irq(void *unused, struct task_struct *curr, int 
 	}
 }
 
-static void android_rvh_flush_task(void *unused, struct task_struct *p)
+static void __maybe_unused android_rvh_flush_task(void *unused, struct task_struct *p)
 {
 	if (unlikely(walt_disabled))
 		return;
@@ -5224,7 +5224,7 @@ static void android_rvh_sched_fork_init(void *unused, struct task_struct *p)
 	__sched_fork_init(p);
 }
 
-static void android_rvh_ttwu_cond(void *unused, int cpu, bool *cond)
+static void __maybe_unused android_rvh_ttwu_cond(void *unused, int cpu, bool *cond)
 {
 	if (unlikely(walt_disabled))
 		return;
@@ -5232,21 +5232,21 @@ static void android_rvh_ttwu_cond(void *unused, int cpu, bool *cond)
 			(cpu != smp_processor_id());
 }
 
-static void android_rvh_sched_exec(void *unused, bool *cond)
+static void __maybe_unused android_rvh_sched_exec(void *unused, bool *cond)
 {
 	if (unlikely(walt_disabled))
 		return;
 	*cond = true;
 }
 
-static void android_rvh_build_perf_domains(void *unused, bool *eas_check)
+static void __maybe_unused android_rvh_build_perf_domains(void *unused, bool *eas_check)
 {
 	if (unlikely(walt_disabled))
 		return;
 	*eas_check = true;
 }
 
-static void android_rvh_update_thermal_stats(void *unused, int cpu)
+static void __maybe_unused android_rvh_update_thermal_stats(void *unused, int cpu)
 {
 	if (unlikely(walt_disabled))
 		return;
@@ -5287,7 +5287,7 @@ static void rebuild_sd_workfn(struct work_struct *work)
 }
 
 unsigned int walt_sched_yield_counter;
-static void walt_do_sched_yield(void *unused, struct rq *rq)
+void walt_do_sched_yield(void *unused, struct rq *rq)
 {
 	struct task_struct *curr = rq->curr;
 	struct walt_task_struct *wts = task_wts(curr);
@@ -5502,7 +5502,6 @@ static void walt_remove_cpufreq_efficiencies_available(void)
 static void walt_init(struct work_struct *work)
 {
 	static atomic_t already_inited = ATOMIC_INIT(0);
-	struct root_domain *rd = cpu_rq(cpumask_first(cpu_active_mask))->rd;
 	int i;
 
 	might_sleep();
@@ -5554,7 +5553,7 @@ static void walt_init(struct work_struct *work)
 }
 
 static DECLARE_WORK(walt_init_work, walt_init);
-static void android_vh_update_topology_flags_workfn(void *unused, void *unused2)
+static void __maybe_unused android_vh_update_topology_flags_workfn(void *unused, void *unused2)
 {
 	schedule_work(&walt_init_work);
 }
@@ -5620,10 +5619,12 @@ void walt_scheduler_tick(void)
 
 	android_rvh_tick_entry(NULL, rq);
 	android_vh_scheduler_tick(NULL, rq);
+	long_running_rt_task_notifier(NULL, rq);
 }
 
 void walt_schedule(struct task_struct *prev, struct task_struct *next, bool preempt)
 {
+	rt_task_arrival_marker(NULL, preempt, prev, next, prev->state);
 	android_rvh_schedule(NULL, prev, next, task_rq(prev));
 }
 

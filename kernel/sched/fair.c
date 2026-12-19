@@ -7824,6 +7824,9 @@ static void yield_task_fair(struct rq *rq)
 	long skip = 0;
 
 	walt_do_sched_yield_before(&skip);
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_do_sched_yield(NULL, rq);
+#endif
 	if (skip)
 		return;
 

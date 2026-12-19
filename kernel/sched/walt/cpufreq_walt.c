@@ -254,7 +254,7 @@ static inline unsigned long walt_map_util_freq(unsigned long util,
 	unsigned long util_boost_factor = (fmax + (fmax >> 2));
 	int i;
 
-	util = min(MAX_UTIL, util);
+	util = min_t(unsigned long, MAX_UTIL, util);
 
 	/*
 	 * We are updating util_boost_factor to a set value for a specific utilization if it falls
