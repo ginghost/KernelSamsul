@@ -680,6 +680,6 @@ DECLARE_PER_CPU(u64, rt_task_arrival_time);
 #define CPUFREQ_REASON_NWD_BIT			BIT(21)
 
 extern bool cpus_halted_by_client(struct cpumask *cpus, enum pause_client client);
-static inline u64 walt_sched_clock(void) { return sched_ktime_clock(); }
+extern u64 walt_sched_clock(void);
 
 #endif /* _WALT_H */
