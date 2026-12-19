@@ -671,4 +671,15 @@ extern unsigned int reason_dump;
 extern void walt_cfs_deactivate_mvp_task(struct rq *rq, struct task_struct *p);
 DECLARE_PER_CPU(u64, rt_task_arrival_time);
 
+
+#define CPUFREQ_REASON_TRAILBLAZER_STATE_BIT	BIT(16)
+#define CPUFREQ_REASON_ADAPTIVE_LVL_1_BIT	BIT(17)
+#define CPUFREQ_REASON_HIGH_PERF_CAP_BIT	BIT(18)
+#define CPUFREQ_REASON_PARTIAL_HALT_CAP_BIT	BIT(19)
+#define CPUFREQ_REASON_UCLAMP_BIT		BIT(20)
+#define CPUFREQ_REASON_NWD_BIT			BIT(21)
+
+extern bool cpus_halted_by_client(struct cpumask *cpus, enum pause_client client);
+static inline u64 walt_sched_clock(void) { return sched_ktime_clock(); }
+
 #endif /* _WALT_H */
