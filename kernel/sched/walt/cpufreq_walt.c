@@ -1285,7 +1285,7 @@ ATTRIBUTE_GROUPS(waltgov);
 
 static struct kobj_type waltgov_tunables_ktype = {
 	.sysfs_ops = &governor_sysfs_ops,
-	.default_attrs = waltgov_attributes,
+	.default_attrs = waltgov_attrs,
 };
 
 /********************** cpufreq governor interface *********************/
