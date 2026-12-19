@@ -5161,8 +5161,10 @@ static void android_vh_scheduler_tick(void *unused, struct rq *rq)
 			i = SMART_FMAX_IPC_MAX - 1;
 
 		curr_ipc_level = i;
-		if ((curr_ipc_level != last_ipc_level) || per_cpu(tickless_mode, cpu))
+		if ((curr_ipc_level != last_ipc_level) || per_cpu(tickless_mode, cpu)) {
 			inform_governor = true;
+			per_cpu(tickless_mode, cpu) = false;
+		}
 
 		if ((curr_ipc_level < last_ipc_level) &&
 		    (smart_freq_info->ipc_reason_config[last_ipc_level].hyst_ns > 0)) {

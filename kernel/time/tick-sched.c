@@ -1026,6 +1026,10 @@ void tick_nohz_idle_retain_tick(void)
  *
  * Called when we start the idle loop.
  */
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+DECLARE_PER_CPU(bool, tickless_mode);
+#endif
+
 void tick_nohz_idle_enter(void)
 {
 	struct tick_sched *ts;
@@ -1041,6 +1045,9 @@ void tick_nohz_idle_enter(void)
 	set_cpu_sd_state_idle();
 
 	local_irq_disable();
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	this_cpu_write(tickless_mode, true);
+#endif
 
 	ts = this_cpu_ptr(&tick_cpu_sched);
 
