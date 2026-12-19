@@ -192,6 +192,7 @@ struct walt_rq {
 	struct walt_sched_stats walt_stats;
 	u64 window_start;
 	u32 task_exec_scale;
+	u64 prev_window_size;
 	u64 old_busy_time;
 	u64 old_estimated_time;
 	u64 curr_runnable_sum;
@@ -288,6 +289,8 @@ enum {
 
 #define WALT_TRAILBLAZER_BIT			BIT(0)
 #define WALT_IDLE_TASK_BIT			BIT(1)
+#define WALT_LRB_PIPELINE_BIT			BIT(2)
+#define WALT_INIT_BIT				BIT(3)
 #define MIN_UTIL_FOR_STORAGE_BALANCING		700
 #define ASYMCAP_BOOST(cpu) (sysctl_sched_asymcap_boost && !is_min_possible_cluster_cpu(cpu))
 
@@ -305,6 +308,16 @@ extern struct list_head cluster_head;
 #define for_each_sched_cluster(cluster) list_for_each_entry(cluster, &cluster_head, list)
 static inline struct walt_sched_cluster *cpu_cluster(int cpu) { return per_cpu(walt_rq, cpu).cluster; }
 static inline int cluster_first_cpu(struct walt_sched_cluster *c) { return cpumask_first(&c->cpus); }
+
+static inline bool same_freq_domain(int src_cpu, int dst_cpu)
+{
+	return src_cpu == dst_cpu || cpumask_test_cpu(dst_cpu, &per_cpu(walt_rq, src_cpu).freq_domain_cpumask);
+}
+
+static inline unsigned int cpu_max_possible_freq(int cpu)
+{
+	return cpu_cluster(cpu)->max_possible_freq;
+}
 static inline bool same_cluster(int c1, int c2) { return cpu_cluster(c1) == cpu_cluster(c2); }
 static inline bool is_min_possible_cluster_cpu(int cpu) { return cpu_cluster(cpu)->id == 0; }
 static inline bool is_max_possible_cluster_cpu(int cpu) { return cpu_cluster(cpu)->id == num_sched_clusters - 1; }
@@ -429,7 +442,7 @@ static inline u64 scale_time_to_util(u64 d)
 static inline u32 task_load(struct task_struct *p) { return p->wts.demand; }
 static inline bool task_in_related_thread_group(struct task_struct *p) { return rcu_access_pointer(p->wts.grp) != NULL; }
 static inline bool walt_flag_test(struct task_struct *p, int bit) { return test_bit(bit, (unsigned long *)&p->wts.flags); }
-static inline void walt_flag_set(struct task_struct *p, int bit) { set_bit(bit, (unsigned long *)&p->wts.flags); }
+static inline void walt_flag_set(struct task_struct *p, int bit, bool set) { if (set) set_bit(bit, (unsigned long *)&p->wts.flags); else clear_bit(bit, (unsigned long *)&p->wts.flags); }
 static inline void walt_flag_clear(struct task_struct *p, int bit) { clear_bit(bit, (unsigned long *)&p->wts.flags); }
 static inline bool walt_procfs_low_latency_task(struct task_struct *p) { return !!(p->wts.low_latency & WALT_LOW_LATENCY_PROCFS_BIT); }
 static inline bool walt_binder_low_latency_task(struct task_struct *p) { return !!(p->wts.low_latency & WALT_LOW_LATENCY_BINDER_BIT); }
