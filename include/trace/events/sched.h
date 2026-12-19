@@ -903,8 +903,6 @@ struct cfs_rq *__trace_sched_group_cfs_rq(struct sched_entity *se)
 #endif /* CREATE_TRACE_POINTS */
 
 #ifdef CONFIG_SCHED_WALT
-extern unsigned int sysctl_sched_use_walt_cpu_util;
-extern unsigned int sysctl_sched_use_walt_task_util;
 extern unsigned int sched_ravg_window;
 extern bool walt_disabled;
 
@@ -946,7 +944,7 @@ TRACE_EVENT(sched_load_cfs_rq,
 		if (&cfs_rq->rq->cfs == cfs_rq) {
 			walt_util(__entry->util_walt,
 				  0);
-			if (!walt_disabled && sysctl_sched_use_walt_cpu_util)
+			if (!walt_disabled && 1)
 				__entry->util = __entry->util_walt;
 		}
 #endif
@@ -1022,7 +1020,7 @@ TRACE_EVENT(sched_load_se,
 		if (!se->my_q) {
 			struct task_struct *p = container_of(se, struct task_struct, se);
 			__entry->util_walt = p->wts.demand / (sched_ravg_window >> SCHED_CAPACITY_SHIFT);
-			if (!walt_disabled && sysctl_sched_use_walt_task_util)
+			if (!walt_disabled && 1)
 				__entry->util = __entry->util_walt;
 		}
 #endif

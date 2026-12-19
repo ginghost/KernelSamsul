@@ -111,3 +111,22 @@ void walt_cycle_counter_init(void)
 	use_cycle_counter = true;
 	complete(&walt_get_cycle_counts_cb_completion);
 }
+unsigned int sysctl_sched_dynamic_tp_enable;
+
+int sched_dynamic_tp_handler(struct ctl_table *table, int write,
+			     void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	return proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+}
+
+u32 cpu_cycles_to_freq(u64 cycles, u64 exec_time)
+{
+	if (!exec_time)
+		return 0;
+	return div64_u64(cycles * 1000000ULL, exec_time);
+}
+
+u32 sched_cpu_legacy_freq(int cpu)
+{
+	return cpu_cluster(cpu) ? cpu_cluster(cpu)->cur_freq : 0;
+}

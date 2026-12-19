@@ -43,7 +43,7 @@ static inline unsigned int cpumask_last(const struct cpumask *srcp)
 #undef arch_scale_freq_capacity
 #define arch_scale_freq_capacity(cpu) topology_get_freq_scale(NULL, cpu)
 #define arch_scale_thermal_pressure(cpu) (arch_scale_cpu_capacity(cpu) - capacity_orig_of(cpu))
-#define sched_cpu_high_irqload(cpu) (per_cpu(walt_rq, cpu).avg_irqload >= sysctl_sched_cpu_high_irqload)
+#define sched_cpu_high_irqload(cpu) (per_cpu(walt_rq, cpu).avg_irqload >= sysctl_sched_walt_cpu_high_irqload)
 #define sched_irqload(cpu) per_cpu(walt_rq, cpu).avg_irqload
 #define walt_fair_task(p) ((p)->sched_class == &fair_sched_class)
 #define walt_rt_task(p) rt_task(p)
@@ -681,6 +681,8 @@ DECLARE_PER_CPU(u64, rt_task_arrival_time);
 
 extern bool cpus_halted_by_client(struct cpumask *cpus, enum pause_client client);
 extern u64 walt_sched_clock(void);
+extern unsigned int sysctl_sched_walt_cpu_high_irqload;
+static inline u64 sched_ktime_clock(void) { return ktime_get_ns(); }
 
 
 #ifndef INIT_CSD
