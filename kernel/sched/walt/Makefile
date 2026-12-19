@@ -5,6 +5,6 @@ KCSAN_SANITIZE := n
 
 obj-$(CONFIG_SCHED_WALT) += walt.o boost.o sched_avg.o walt_halt.o core_ctl.o \
 	trace.o input-boost.o sysctl.o cpufreq_walt.o fixup.o walt_lb.o \
-	walt_rt.o walt_cfs.o walt_tp.o walt_config.o \
+	walt_rt.o walt_cfs.o walt_config.o \
 	walt_cpufreq_cycle_cntr_driver.o walt_cycles.o debugfs.o \
 	pipeline.o smart_freq.o mvp_locking.o walt_storage_lb.o

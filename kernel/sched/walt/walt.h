@@ -708,4 +708,11 @@ extern int cpupri_find_fitness(struct cpupri *cp, struct task_struct *p,
 			       struct cpumask *lowest_mask,
 			       bool (*fitness_fn)(struct task_struct *p, int cpu));
 
+
+extern int cpu_l2_sibling[WALT_NR_CPUS];
+static inline struct cfs_rq *cfs_rq_of(struct sched_entity *se)
+{
+	return se->cfs_rq;
+}
+
 #endif /* _WALT_H */
