@@ -180,6 +180,7 @@ struct group_cpu_time {
 
 struct load_subtractions {
 	u64 window_start;
+	u64 prev_window_size;
 	u64 subs;
 	u64 new_subs;
 };
@@ -436,8 +437,8 @@ static inline bool walt_pipeline_low_latency_task(struct task_struct *p) { retur
 static inline bool walt_low_latency_task(struct task_struct *p) { return !!p->wts.low_latency; }
 static inline bool task_rtg_high_prio(struct task_struct *p) { return task_in_related_thread_group(p) && (p->prio <= sysctl_walt_rtg_cfs_boost_prio); }
 static inline int walt_nr_rtg_high_prio(int cpu) { return per_cpu(walt_rq, cpu).walt_stats.nr_rtg_high_prio_tasks; }
-static inline int walt_big_tasks(int cpu) { return per_cpu(walt_rq, cpu).walt_stats.nr_big_tasks; }
-static inline int walt_trailblazer_tasks(int cpu) { return per_cpu(walt_rq, cpu).walt_stats.nr_trailblazer_tasks; }
+extern unsigned int walt_big_tasks(int cpu);
+extern int walt_trailblazer_tasks(int cpu);
 static inline bool is_mvp(struct walt_task_struct *wts) { return !list_empty(&wts->mvp_list) && wts->mvp_list.next; }
 static inline bool pipeline_in_progress(void) { return have_heavy_list > 0 || pipeline_nr > 0; }
 static inline bool is_state1(void) { return cpumask_empty(cpu_halt_mask) && cpumask_empty(cpu_partial_halt_mask); }
@@ -534,4 +535,25 @@ extern void create_util_to_cost(void);
 extern u32 cpu_cycles_to_freq(u64 cycles, u64 exec_time);
 extern u32 sched_cpu_legacy_freq(int cpu);
 static inline unsigned int walt_debug_initial_values(void) { return 0; }
+
+extern atomic64_t walt_irq_work_lastq_ws;
+
+#define CPUFREQ_REASON_FREQ_AGR_BIT		BIT(0)
+#define CPUFREQ_REASON_KSOFTIRQD_BIT		BIT(1)
+#define CPUFREQ_REASON_TT_LOAD_BIT		BIT(2)
+#define CPUFREQ_REASON_SUH_BIT			BIT(3)
+#define CPUFREQ_REASON_EARLY_DET_BIT		BIT(4)
+#define CPUFREQ_REASON_PIPELINE_BUSY_BIT	BIT(5)
+#define CPUFREQ_REASON_BTR_BIT			BIT(6)
+#define CPUFREQ_REASON_PL_BIT			BIT(7)
+#define CPUFREQ_REASON_ADAPTIVE_LOW_BIT		BIT(8)
+#define CPUFREQ_REASON_ADAPTIVE_HIGH_BIT	BIT(9)
+#define CPUFREQ_REASON_HISPEED_BIT		BIT(10)
+#define CPUFREQ_REASON_RTG_BOOST_BIT		BIT(11)
+#define CPUFREQ_REASON_TRAILBLAZER_BIT		BIT(12)
+#define CPUFREQ_REASON_SMART_FREQ_BIT		BIT(13)
+#define CPUFREQ_REASON_IPC_SMART_FREQ_BIT	BIT(14)
+
+extern bool is_suh_max(void);
+
 #endif /* _WALT_H */
