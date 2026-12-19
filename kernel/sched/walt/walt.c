@@ -5637,18 +5637,3 @@ void walt_init_new_task_load(struct task_struct *p)
 	android_rvh_new_task_stats(NULL, p);
 }
 
-void walt_init_tg(struct task_group *tg)
-{
-	android_rvh_cpu_cgroup_online(NULL, &tg->css);
-}
-
-void walt_init_topapp_tg(struct task_group *tg)
-{
-	android_rvh_cpu_cgroup_online(NULL, &tg->css);
-}
-
-void walt_init_foreground_tg(struct task_group *tg)
-{
-	android_rvh_cpu_cgroup_online(NULL, &tg->css);
-}
-
