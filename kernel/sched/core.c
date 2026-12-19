@@ -873,14 +873,14 @@ uclamp_idle_value(struct rq *rq, enum uclamp_id clamp_id,
 	/*
 	 * Avoid blocked utilization pushing up the frequency when we go
 	 * idle (which drops the max-clamp) by retaining the last known
-	 * max-clamp.
+	 * max-clamp. Only retain when there are no other runnable tasks.
 	 */
-	if (clamp_id == UCLAMP_MAX) {
+	if (clamp_id == UCLAMP_MAX && rq->nr_running <= 1) {
 		rq->uclamp_flags |= UCLAMP_FLAG_IDLE;
 		return clamp_value;
 	}
 
-	return uclamp_none(UCLAMP_MIN);
+	return uclamp_none(clamp_id);
 }
 
 static inline void uclamp_idle_reset(struct rq *rq, enum uclamp_id clamp_id,
@@ -977,20 +977,24 @@ uclamp_tg_restrict(struct task_struct *p, enum uclamp_id clamp_id)
 {
 	struct uclamp_se uc_req = p->uclamp_req[clamp_id];
 #ifdef CONFIG_UCLAMP_TASK_GROUP
-	struct uclamp_se uc_max;
+	struct task_group *tg = task_group(p);
+	struct uclamp_se uc_tg, uc_max;
 
-	/*
-	 * Tasks in autogroups or root task group will be
-	 * restricted by system defaults.
-	 */
-	if (task_group_is_autogroup(task_group(p)))
-		return uc_req;
-	if (task_group(p) == &root_task_group)
+	if (task_group_is_autogroup(tg) || tg == &root_task_group)
 		return uc_req;
 
-	uc_max = task_group(p)->uclamp[clamp_id];
-	if (uc_req.value > uc_max.value || !uc_req.user_defined)
-		return uc_max;
+	uc_tg = tg->uclamp[clamp_id];
+	if (clamp_id == UCLAMP_MIN) {
+		if (!uc_req.user_defined || uc_req.value < uc_tg.value)
+			uc_req = uc_tg;
+		/* Cap effective MIN with cgroup MAX */
+		uc_max = tg->uclamp[UCLAMP_MAX];
+		if (uc_req.value > uc_max.value)
+			uc_req = uc_max;
+	} else {
+		if (!uc_req.user_defined || uc_req.value > uc_tg.value)
+			uc_req = uc_tg;
+	}
 #endif
 
 	return uc_req;
@@ -1034,19 +1038,21 @@ bool uclamp_latency_sensitive(struct task_struct *p)
 {
 #ifdef CONFIG_UCLAMP_TASK_GROUP
 	struct task_group *tg;
+	bool lat = false;
 
 	if (!uclamp_is_used())
 		return false;
 
 	rcu_read_lock();
 	tg = task_group(p);
-	if (tg && tg->uclamp[UCLAMP_MIN].latency_sensitive) {
-		rcu_read_unlock();
-		return true;
-	}
+	if (tg)
+		lat = tg->uclamp[UCLAMP_MIN].latency_sensitive;
 	rcu_read_unlock();
+
+	return lat;
+#else
+	return false;
 #endif
-	return uclamp_eff_value(p, UCLAMP_MIN) > 0;
 }
 
 /*
