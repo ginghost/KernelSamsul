@@ -1,3 +1,4 @@
+#include <linux/mutex.h>
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
@@ -28,7 +29,7 @@ void walt_alter_mutex_list_add(struct mutex *lock,
 
 	list_for_each_entry_safe(pos, n, head, list) {
 		wts = (struct walt_task_struct *)
-			((struct task_struct *)(pos->task)->android_vendor_data1);
+			task_wts(pos->task);
 		if (!is_mvp(wts)) {
 			list_add(&waiter->list, pos->list.prev);
 			*already_on_list = true;
