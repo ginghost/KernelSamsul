@@ -5624,7 +5624,7 @@ void walt_scheduler_tick(void)
 
 void walt_schedule(struct task_struct *prev, struct task_struct *next, bool preempt)
 {
-	android_rvh_schedule(NULL, prev, next, preempt);
+	android_rvh_schedule(NULL, prev, next, task_rq(prev));
 }
 
 void walt_sched_fork(struct task_struct *p)
@@ -5652,8 +5652,3 @@ void walt_init_foreground_tg(struct task_group *tg)
 	android_rvh_cpu_cgroup_online(NULL, &tg->css);
 }
 
-void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
-				   u16 updated_demand_scaled,
-				   u16 updated_pred_demand_scaled)
-{
-}
