@@ -325,6 +325,7 @@ static inline bool same_freq_domain(int src_cpu, int dst_cpu)
 	return src_cpu == dst_cpu || cpumask_test_cpu(dst_cpu, &per_cpu(walt_rq, src_cpu).freq_domain_cpumask);
 }
 
+static inline unsigned int cpu_max_freq(int cpu) { return cpu_cluster(cpu)->max_freq; }
 static inline unsigned int cpu_max_possible_freq(int cpu)
 {
 	return cpu_cluster(cpu)->max_possible_freq;

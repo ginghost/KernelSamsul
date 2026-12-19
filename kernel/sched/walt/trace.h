@@ -12,7 +12,7 @@
 
 #include <linux/tracepoint.h>
 
-struct cpufreq_policy;
+#include <linux/cpufreq.h>
 
 #include "walt.h"
 
@@ -1254,7 +1254,7 @@ TRACE_EVENT(sched_task_util,
 		__entry->start_cpu		= start_cpu;
 		__entry->unfilter		=
 			(task_wts(p))->unfilter;
-		__entry->cpus_allowed		= cpumask_bits(p->cpus_ptr)[0];
+		__entry->cpus_allowed		= cpumask_bits(&p->cpus_allowed)[0];
 		__entry->task_boost		= per_task_boost(p);
 		__entry->low_latency		= walt_low_latency_task(p);
 		__entry->iowaited		=
