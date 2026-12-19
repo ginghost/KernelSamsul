@@ -2540,6 +2540,10 @@ static inline void walt_fixup_cum_window_demand(struct rq *rq, s64 scaled_delta)
 		rq->cum_window_demand_scaled = 0;
 }
 
+
+extern struct task_struct *pick_migrate_task(struct rq *rq);
+extern int select_fallback_rq(int cpu, struct task_struct *p);
+extern struct rq *__migrate_task(struct rq *rq, struct rq_flags *rf, struct task_struct *p, int dest_cpu);
 extern void walt_sched_init_rq(struct rq *rq);
 extern void walt_init_new_task_load(struct task_struct *p);
 extern void walt_try_to_wake_up(struct task_struct *p);

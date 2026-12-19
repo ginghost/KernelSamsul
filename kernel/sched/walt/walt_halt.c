@@ -158,7 +158,7 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 		/* Find suitable destination for @next */
 		dest_cpu = select_fallback_rq(dead_rq->cpu, next);
 
-		if (cpu_of(rq) != dest_cpu && !is_migration_disabled(next)) {
+		if (cpu_of(rq) != dest_cpu && !is_per_cpu_kthread(next)) {
 			/* only perform a required migration */
 			rq = __migrate_task(rq, rf, next, dest_cpu);
 
@@ -525,7 +525,7 @@ void walt_get_nohz_timer_target(int *cpu, bool *done)
 	*done = true;
 	cpumask_andnot(&active_unhalted, cpu_active_mask, cpu_halt_mask);
 
-	if (housekeeping_cpu(*cpu, HK_FLAG_TIMER) && !cpu_halted(*cpu)) {
+	if (is_housekeeping_cpu(*cpu) && !cpu_halted(*cpu)) {
 		if (!available_idle_cpu(*cpu))
 			return;
 		default_cpu = *cpu;
@@ -556,7 +556,7 @@ void walt_get_nohz_timer_target(int *cpu, bool *done)
 	rcu_read_lock();
 	for_each_domain(*cpu, sd) {
 		for_each_cpu_and(i, sched_domain_span(sd),
-			housekeeping_cpumask(HK_FLAG_TIMER)) {
+			housekeeping_cpumask()) {
 			if (*cpu == i)
 				continue;
 
@@ -569,7 +569,7 @@ void walt_get_nohz_timer_target(int *cpu, bool *done)
 
 	if (default_cpu == -1) {
 		for_each_cpu_and(i, &active_unhalted,
-				 housekeeping_cpumask(HK_FLAG_TIMER)) {
+				 housekeeping_cpumask()) {
 			if (*cpu == i)
 				continue;
 
@@ -610,7 +610,7 @@ void walt_set_cpus_allowed_by_task(const struct cpumask *cpu_valid_mask,
 	if (p->flags & PF_KTHREAD)
 		return;
 
-	if (cpu_halted(*dest_cpu) && !p->migration_disabled) {
+	if (cpu_halted(*dest_cpu) && !is_per_cpu_kthread(p)) {
 		cpumask_t allowed_cpus;
 
 		if (unlikely(is_compat_thread(task_thread_info(p)) && p->in_execve))
@@ -706,9 +706,7 @@ void walt_halt_init(void)
 	}
 
 	sched_setscheduler_nocheck(walt_drain_thread, SCHED_FIFO, &param);
-	register_trace_android_rvh_set_cpus_allowed_by_task(
-						android_rvh_set_cpus_allowed_by_task, NULL);
-
+	
 }
 
 #endif /* CONFIG_HOTPLUG_CPU */
