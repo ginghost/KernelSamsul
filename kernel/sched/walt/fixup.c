@@ -15,7 +15,7 @@ char sched_lib_name[LIB_PATH_LENGTH];
 char sched_lib_task[LIB_PATH_LENGTH];
 unsigned int sched_lib_mask_force;
 
-static bool is_sched_lib_based_app(pid_t pid)
+bool is_sched_lib_based_app(pid_t pid)
 {
 	const char *name = NULL;
 	char *libname, *lib_list;
@@ -34,7 +34,7 @@ static bool is_sched_lib_based_app(pid_t pid)
 		return false;
 
 	rcu_read_lock();
-	p = pid ? get_pid_task(find_vpid(pid), PIDTYPE_PID) : get_task_struct(current);
+	if (pid) { p = get_pid_task(find_vpid(pid), PIDTYPE_PID); } else { get_task_struct(current); p = current; }
 	rcu_read_unlock();
 	if (!p) {
 		kfree(tmp_lib_name);
