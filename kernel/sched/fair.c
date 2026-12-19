@@ -3678,6 +3678,13 @@ static inline bool task_fits_capacity(struct task_struct *p, long capacity,
 
 static inline void update_misfit_status(struct task_struct *p, struct rq *rq)
 {
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	bool need_update = true;
+
+	walt_update_misfit_status(p, rq, &need_update);
+	if (!need_update)
+		return;
+#endif
 	if (!static_branch_unlikely(&sched_asym_cpucapacity))
 		return;
 
@@ -8696,6 +8703,9 @@ static void update_cpu_capacity(struct sched_domain *sd, int cpu)
 	if (!capacity)
 		capacity = 1;
 
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_update_cpu_capacity(cpu, &capacity);
+#endif
 	cpu_rq(cpu)->cpu_capacity = capacity;
 	sdg->sgc->capacity = capacity;
 	sdg->sgc->min_capacity = capacity;

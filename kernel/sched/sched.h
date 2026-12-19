@@ -2560,6 +2560,16 @@ extern struct task_struct *pick_migrate_task(struct rq *rq);
 extern void balance_callback(struct rq *rq);
 extern int select_fallback_rq(int cpu, struct task_struct *p, bool allow_iso);
 extern struct rq *__migrate_task(struct rq *rq, struct rq_flags *rf, struct task_struct *p, int dest_cpu);
+
+struct cgroup_taskset;
+extern void walt_wake_up_new_task(struct task_struct *new);
+extern void walt_sched_cpu_starting(int cpu);
+extern void walt_sched_cpu_dying(int cpu);
+extern void walt_set_task_cpu(struct task_struct *p, unsigned int new_cpu);
+extern void walt_account_irq(struct task_struct *curr, int cpu, s64 delta, bool start);
+extern void walt_update_misfit_status(struct task_struct *p, struct rq *rq, bool *need_update);
+extern void walt_cpu_cgroup_attach(struct cgroup_taskset *tset);
+extern void walt_update_cpu_capacity(int cpu, unsigned long *capacity);
 extern void walt_sched_init_rq(struct rq *rq);
 extern void walt_init_new_task_load(struct task_struct *p);
 extern void walt_try_to_wake_up(struct task_struct *p);

@@ -1968,6 +1968,9 @@ void set_task_cpu(struct task_struct *p, unsigned int new_cpu)
 		perf_event_task_migrate(p);
 	}
 
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_set_task_cpu(p, new_cpu);
+#endif
 	__set_task_cpu(p, new_cpu);
 }
 
@@ -3284,6 +3287,9 @@ void wake_up_new_task(struct task_struct *p)
 	rq = __task_rq_lock(p, &rf);
 	update_rq_clock(rq);
 	post_init_entity_util_avg(&p->se);
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_wake_up_new_task(p);
+#endif
 
 	activate_task(rq, p, ENQUEUE_NOCLOCK);
 
@@ -6980,6 +6986,9 @@ int sched_cpu_starting(unsigned int cpu)
 {
 	set_cpu_rq_start_time(cpu);
 	sched_rq_cpu_starting(cpu);
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_sched_cpu_starting(cpu);
+#endif
 	return 0;
 }
 
@@ -6991,6 +7000,9 @@ int sched_cpu_dying(unsigned int cpu)
 
 	/* Handle pending wakeups and then migrate everything off */
 	sched_ttwu_pending();
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_sched_cpu_dying(cpu);
+#endif
 
 	rq_lock_irqsave(rq, &rf);
 
@@ -7795,6 +7807,9 @@ static void cpu_cgroup_attach(struct cgroup_taskset *tset)
 
 	cgroup_taskset_for_each(task, css, tset)
 		sched_move_task(task);
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_cpu_cgroup_attach(tset);
+#endif
 }
 
 #ifdef CONFIG_UCLAMP_TASK_GROUP

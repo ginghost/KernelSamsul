@@ -5648,3 +5648,43 @@ u64 sched_get_cpu_last_busy_time(int cpu)
 	return per_cpu(walt_rq, cpu).window_start;
 }
 EXPORT_SYMBOL_GPL(sched_get_cpu_last_busy_time);
+
+void walt_wake_up_new_task(struct task_struct *new)
+{
+	android_rvh_wake_up_new_task(NULL, new);
+}
+
+void walt_sched_cpu_starting(int cpu)
+{
+	android_rvh_sched_cpu_starting(NULL, cpu);
+}
+
+void walt_sched_cpu_dying(int cpu)
+{
+	android_rvh_sched_cpu_dying(NULL, cpu);
+}
+
+void walt_set_task_cpu(struct task_struct *p, unsigned int new_cpu)
+{
+	android_rvh_set_task_cpu(NULL, p, new_cpu);
+}
+
+void walt_account_irq(struct task_struct *curr, int cpu, s64 delta, bool start)
+{
+	android_rvh_account_irq(NULL, curr, cpu, delta, start);
+}
+
+void walt_update_misfit_status(struct task_struct *p, struct rq *rq, bool *need_update)
+{
+	android_rvh_update_misfit_status(NULL, p, rq, need_update);
+}
+
+void walt_cpu_cgroup_attach(struct cgroup_taskset *tset)
+{
+	android_rvh_cpu_cgroup_attach(NULL, tset);
+}
+
+void walt_update_cpu_capacity(int cpu, unsigned long *capacity)
+{
+	android_rvh_update_cpu_capacity(NULL, cpu, capacity);
+}
