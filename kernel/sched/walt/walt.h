@@ -665,6 +665,7 @@ static inline unsigned int uclamp_rq_get(struct rq *rq, enum uclamp_id clamp_id)
 
 extern bool now_is_sbt;
 extern bool smart_freq_init_done;
+extern unsigned int reason_dump;
 
 
 extern void walt_cfs_deactivate_mvp_task(struct rq *rq, struct task_struct *p);
