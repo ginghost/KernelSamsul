@@ -1,4 +1,4 @@
-name: dummy
+name: S6L GFxSGC DTB
 
 on:
   workflow_dispatch:
