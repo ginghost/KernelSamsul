@@ -724,16 +724,6 @@ static inline bool is_suh_max(void)
 	return sysctl_sched_user_hint == sched_user_hint_max;
 }
 
-static inline bool __cpu_overutilized(int cpu, int delta)
-{
-	return (capacity_orig_of(cpu) * 1024) <
-		((cpu_util(cpu) + delta) * sched_capacity_margin_up[cpu]);
-}
-
-static inline bool cpu_overutilized(int cpu)
-{
-	return __cpu_overutilized(cpu, 0);
-}
 
 static inline bool walt_get_rtg_status(struct task_struct *p)
 {
