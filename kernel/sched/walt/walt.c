@@ -4679,16 +4679,15 @@ static void android_rvh_wake_up_new_task(void *unused, struct task_struct *new)
 	add_new_task_to_grp(new);
 }
 
-static void walt_cpu_frequency_limits(void *unused, struct cpufreq_policy *policy)
+static void walt_cpu_frequency_limits(void *unused, unsigned int min_freq,
+				      unsigned int max_freq, unsigned int cpu)
 {
-	int cpu;
+	struct walt_sched_cluster *cluster = cpu_cluster(cpu);
 
-	if (unlikely(walt_disabled))
-		return;
-
-	cpu_cluster(policy->cpu)->max_freq = policy->max;
-	for_each_cpu(cpu, policy->related_cpus)
-		update_cpu_capacity_helper(cpu);
+	if (cluster) {
+		cluster->min_freq = min_freq;
+		cluster->max_freq = max_freq;
+	}
 }
 
 static void android_rvh_sched_cpu_starting(void *unused, int cpu)
@@ -5556,8 +5555,6 @@ static void walt_init(struct work_struct *work)
 		static_key_disable(&sched_feat_keys[i]);
 		sysctl_sched_features &= ~(1UL << i);
 	}
-
-	topology_clear_scale_freq_source(SCALE_FREQ_SOURCE_ARCH, cpu_online_mask);
 }
 
 static DECLARE_WORK(walt_init_work, walt_init);
@@ -5566,29 +5563,13 @@ static void android_vh_update_topology_flags_workfn(void *unused, void *unused2)
 	schedule_work(&walt_init_work);
 }
 
-#define WALT_VENDOR_DATA_SIZE_TEST(wstruct, kstruct)		\
-	BUILD_BUG_ON(sizeof(wstruct) > (sizeof(u64) *		\
-		ARRAY_SIZE(((kstruct *)0)->android_vendor_data1)))
-
-static int walt_module_init(void)
+static int __init walt_module_init(void)
 {
-	/* compile time checks for vendor data size */
-	WALT_VENDOR_DATA_SIZE_TEST(struct walt_task_struct, struct task_struct);
-	WALT_VENDOR_DATA_SIZE_TEST(struct walt_task_group, struct task_group);
-
-	register_trace_android_vh_update_topology_flags_workfn(
-			android_vh_update_topology_flags_workfn, NULL);
-
-	if (topology_update_done)
-		schedule_work(&walt_init_work);
-
+	schedule_work(&walt_init_work);
 	walt_cpufreq_cycle_cntr_driver_register();
-	walt_gclk_cycle_counter_driver_register();
-
 	return 0;
 }
-
-module_init(walt_module_init);
+late_initcall(walt_module_init);
 MODULE_LICENSE("GPL v2");
 
 MODULE_SOFTDEP("pre: socinfo");
