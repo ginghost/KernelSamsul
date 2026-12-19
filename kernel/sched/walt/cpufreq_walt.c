@@ -1617,7 +1617,8 @@ static struct cpufreq_governor walt_gov = {
 	.owner			= THIS_MODULE,
 };
 
-int waltgov_register(void)
+int __init waltgov_register(void)
 {
 	return cpufreq_register_governor(&walt_gov);
 }
+core_initcall(waltgov_register);

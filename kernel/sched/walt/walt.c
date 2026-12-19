@@ -5546,7 +5546,6 @@ static void walt_init(struct work_struct *work)
 	input_boost_init();
 	core_ctl_init();
 	walt_boost_init();
-	waltgov_register();
 
 	static_key_disable(&sched_feat_keys[__SCHED_FEAT_TTWU_QUEUE]);
 }
