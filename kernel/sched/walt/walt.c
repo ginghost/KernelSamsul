@@ -5550,7 +5550,7 @@ static void walt_init(struct work_struct *work)
 	walt_boost_init();
 	waltgov_register();
 
-	static_branch_disable(&sched_feat_keys[__SCHED_FEAT_TTWU_QUEUE]);
+	static_key_disable(&sched_feat_keys[__SCHED_FEAT_TTWU_QUEUE]);
 }
 
 static DECLARE_WORK(walt_init_work, walt_init);
