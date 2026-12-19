@@ -1734,8 +1734,6 @@ extern void trigger_load_balance(struct rq *rq);
 
 extern void set_cpus_allowed_common(struct task_struct *p, const struct cpumask *new_mask);
 
-bool __cpu_overutilized(int cpu, int delta);
-bool cpu_overutilized(int cpu);
 
 #endif
 

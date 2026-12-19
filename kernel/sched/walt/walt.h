@@ -527,16 +527,13 @@ extern int core_ctl_init(void);
 extern void walt_register_debugfs(void);
 extern void walt_mvp_lock_ordering_init(void);
 extern int waltgov_register(void);
-extern void walt_enable_frequency_aggregation(bool enable);
 extern void sched_window_nr_ticks_change(void);
 extern void sched_update_hyst_times(void);
 extern bool is_rtgb_active(void);
 extern u64 get_rtgb_active_time(void);
 extern struct walt_related_thread_group *lookup_related_thread_group(unsigned int group_id);
-extern bool walt_get_rtg_status(struct task_struct *p);
 extern void walt_fill_ta_data(struct core_ctl_notif_data *ndata);
 extern int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu, int sync, int sibling_count_hint);
-extern int walt_find_and_choose_cluster_packing_cpu(int start_cpu, struct task_struct *p);
 extern int walt_get_mvp_task_prio(struct task_struct *p);
 extern void walt_cfs_tick(struct rq *rq);
 extern void walt_lb_tick(struct rq *rq);
@@ -629,7 +626,6 @@ extern unsigned long cpu_util_freq_walt(int cpu, struct walt_cpu_load *walt_load
 #define CPUFREQ_REASON_SMART_FREQ_BIT		BIT(13)
 #define CPUFREQ_REASON_IPC_SMART_FREQ_BIT	BIT(14)
 
-extern bool is_suh_max(void);
 
 
 #define WALT_CPUFREQ_PIPELINE_BUSY_BIT		BIT(9)
@@ -714,6 +710,104 @@ extern int cpu_l2_sibling[WALT_NR_CPUS];
 static inline struct cfs_rq *cfs_rq_of(struct sched_entity *se)
 {
 	return se->cfs_rq;
+}
+
+
+extern __read_mostly bool sched_freq_aggr_en;
+static inline void walt_enable_frequency_aggregation(bool enable)
+{
+	sched_freq_aggr_en = enable;
+}
+
+static inline bool is_suh_max(void)
+{
+	return sysctl_sched_user_hint == sched_user_hint_max;
+}
+
+static inline bool __cpu_overutilized(int cpu, int delta)
+{
+	return (capacity_orig_of(cpu) * 1024) <
+		((cpu_util(cpu) + delta) * sched_capacity_margin_up[cpu]);
+}
+
+static inline bool cpu_overutilized(int cpu)
+{
+	return __cpu_overutilized(cpu, 0);
+}
+
+static inline bool walt_get_rtg_status(struct task_struct *p)
+{
+	struct walt_related_thread_group *grp;
+	bool ret = false;
+
+	if (!soc_feat(SOC_ENABLE_COLOCATION_PLACEMENT_BOOST_BIT))
+		return ret;
+
+	rcu_read_lock();
+
+	grp = task_related_thread_group(p);
+	if (grp)
+		ret = grp->skip_min;
+
+	rcu_read_unlock();
+
+	return ret;
+}
+
+static inline bool task_reject_partialhalt_cpu(struct task_struct *p, int cpu)
+{
+	if (p->prio < MAX_RT_PRIO)
+		return false;
+
+	if (cpu_partial_halted(cpu) && !task_fits_capacity(p, 0))
+		return true;
+
+	return false;
+}
+
+static inline int walt_find_and_choose_cluster_packing_cpu(int start_cpu, struct task_struct *p)
+{
+	struct walt_rq *wrq = &per_cpu(walt_rq, start_cpu);
+	struct walt_sched_cluster *cluster = wrq->cluster;
+	cpumask_t unhalted_cpus;
+	int packing_cpu;
+
+	if (!sysctl_sched_idle_enough_clust[cluster->id])
+		return -1;
+	if (!sysctl_sched_cluster_util_thres_pct_clust[cluster->id])
+		return -1;
+
+	cpumask_andnot(&unhalted_cpus, cpu_active_mask, cpu_halt_mask);
+	cpumask_and(&unhalted_cpus, &unhalted_cpus, &cluster->cpus);
+
+	if (is_compat_thread(task_thread_info(p)))
+		cpumask_and(&unhalted_cpus, &unhalted_cpus, system_32bit_el0_cpumask());
+
+	packing_cpu = cpumask_first(&unhalted_cpus);
+
+	if (packing_cpu >= nr_cpu_ids)
+		return -1;
+
+	if (!cpumask_test_cpu(packing_cpu, &p->cpus_allowed))
+		return -1;
+
+	if (sched_get_cluster_util_pct(cluster) >=
+	    sysctl_sched_cluster_util_thres_pct_clust[cluster->id])
+		return -1;
+
+	if (cpu_util(packing_cpu) >= sysctl_sched_idle_enough_clust[cluster->id])
+		return -1;
+
+	if (task_util(p) >= sysctl_sched_idle_enough_clust[cluster->id])
+		return -1;
+
+	if (task_reject_partialhalt_cpu(p, packing_cpu))
+		return -1;
+
+	if (arch_scale_freq_capacity(packing_cpu) > 450)
+		return -1;
+
+	return packing_cpu;
 }
 
 #endif /* _WALT_H */
