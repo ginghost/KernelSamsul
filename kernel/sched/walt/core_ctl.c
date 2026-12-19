@@ -308,7 +308,6 @@ static ssize_t show_enable(const struct cluster_data *state, char *buf)
 
 static ssize_t show_need_cpus(const struct cluster_data *state, char *buf)
 {
-	cpumask_t local_cpus;
 	return scnprintf(buf, PAGE_SIZE, "%u\n", state->need_cpus);
 }
 
@@ -1429,6 +1428,8 @@ void sbt_ctl_check(u32 wakeup_ctr_sum)
 
 		if (now_is_sbt && prev_is_sbt_windows-- > 0)
 			return;
+
+		cpumask_t local_cpus;
 
 		cpumask_copy(&local_cpus, &cpus_for_sbt_pause);
 
