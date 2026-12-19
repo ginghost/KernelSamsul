@@ -42,7 +42,6 @@ static inline unsigned int cpumask_last(const struct cpumask *srcp)
 #define arch_scale_cpu_capacity(cpu) topology_get_cpu_scale(NULL, cpu)
 #undef arch_scale_freq_capacity
 #define arch_scale_freq_capacity(cpu) topology_get_freq_scale(NULL, cpu)
-#define arch_scale_thermal_pressure(cpu) (arch_scale_cpu_capacity(cpu) - capacity_orig_of(cpu))
 #define sched_cpu_high_irqload(cpu) (per_cpu(walt_rq, cpu).avg_irqload >= sysctl_sched_walt_cpu_high_irqload)
 #define sched_irqload(cpu) per_cpu(walt_rq, cpu).avg_irqload
 #define walt_fair_task(p) ((p)->sched_class == &fair_sched_class)

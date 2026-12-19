@@ -43,6 +43,7 @@ int pcibus_to_node(struct pci_bus *bus);
 
 /* Replace task scheduler's default cpu-invariant accounting */
 #define arch_scale_cpu_capacity topology_get_cpu_scale
+#define arch_scale_thermal_pressure topology_get_thermal_pressure
 
 /* Enable topology flag updates */
 #define arch_update_cpu_topology topology_update_cpu_topology

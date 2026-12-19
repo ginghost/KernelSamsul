@@ -52,4 +52,16 @@ unsigned long topology_get_max_freq_scale(struct sched_domain *sd, int cpu)
 	return per_cpu(max_freq_scale, cpu);
 }
 
+
+DECLARE_PER_CPU(unsigned long, thermal_pressure);
+
+static inline
+unsigned long topology_get_thermal_pressure(int cpu)
+{
+	return READ_ONCE(per_cpu(thermal_pressure, cpu));
+}
+
+void arch_update_thermal_pressure(const struct cpumask *cpus,
+				  unsigned long capped_freq);
+
 #endif /* _LINUX_ARCH_TOPOLOGY_H_ */

@@ -5584,6 +5584,8 @@ void sched_update_cpu_freq_min_max(const cpumask_t *cpus, u32 fmin, u32 fmax)
 {
 	int cpu;
 
+	arch_update_thermal_pressure(cpus, fmax);
+
 	if (unlikely(walt_disabled))
 		return;
 
