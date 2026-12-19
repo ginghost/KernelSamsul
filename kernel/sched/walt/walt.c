@@ -2900,9 +2900,8 @@ static void init_new_task_load(struct task_struct *p)
 	walt_flag_set(p, WALT_TRAILBLAZER_BIT, 0);
 }
 
-int remove_heavy(struct walt_task_struct *wts);
 static int __sched_set_group_id(struct task_struct *p, unsigned int group_id);
-static void walt_task_dead(struct task_struct *p)
+void walt_task_dead(struct task_struct *p)
 {
 	struct walt_task_struct *wts = task_wts(p);
 
@@ -3743,25 +3742,13 @@ static void walt_update_tg_pointer(struct cgroup_subsys_state *css)
 
 void walt_kick_cpu(int cpu)
 {
-	unsigned int flags = NOHZ_KICK_MASK;
+	unsigned long *flags = nohz_flags(cpu);
 
-	if (cpu == -1)
+	if (test_bit(NOHZ_BALANCE_KICK, flags))
 		return;
 
-	/*
-	 * Access to rq::nohz_csd is serialized by NOHZ_KICK_MASK; he who sets
-	 * the first flag owns it; cleared by nohz_csd_func().
-	 */
-	flags = atomic_fetch_or(flags, nohz_flags(cpu));
-	if (flags & NOHZ_KICK_MASK)
-		return;
-
-	/*
-	 * This way we generate an IPI on the target CPU which
-	 * is idle. And the softirq performing nohz idle load balance
-	 * will be run before returning from the IPI.
-	 */
-	smp_call_function_single_async(cpu, &cpu_rq(cpu)->nohz_csd);
+	if (!test_and_set_bit(NOHZ_BALANCE_KICK, flags))
+		smp_send_reschedule(cpu);
 }
 
 

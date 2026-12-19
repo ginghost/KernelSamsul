@@ -213,6 +213,8 @@ struct walt_rq {
 	u64 util;
 	u64 avg_irqload;
 	u64 irqload_ts;
+	u64 last_irq_window;
+	u64 prev_irq_time;
 	struct list_head mvp_tasks;
 	int num_mvp_tasks;
 	u64 mvp_arrival_time;
@@ -269,6 +271,7 @@ enum {
 	SOC_ENABLE_SILVER_RT_SPREAD_BIT,
 	SOC_ENABLE_BOOST_TO_NEXT_CLUSTER_BIT,
 	SOC_ENABLE_FORCE_SPECIAL_PIPELINE_PINNING,
+	SOC_ENABLE_SW_CYCLE_COUNTER_BIT,
 };
 
 #define YIELD_CNT_MASK				0x7F
@@ -303,7 +306,7 @@ extern unsigned int debugfs_walt_features;
 extern unsigned int walt_disabled;
 extern int num_sched_clusters;
 extern cpumask_t **cpu_array;
-extern struct walt_sched_cluster *sched_cluster[MAX_CLUSTERS];
+extern struct walt_sched_cluster *sched_cluster[WALT_NR_CPUS];
 extern struct list_head cluster_head;
 #define for_each_sched_cluster(cluster) list_for_each_entry(cluster, &cluster_head, list)
 static inline struct walt_sched_cluster *cpu_cluster(int cpu) { return per_cpu(walt_rq, cpu).cluster; }
@@ -440,6 +443,31 @@ static inline u64 scale_time_to_util(u64 d)
 }
 
 static inline u32 task_load(struct task_struct *p) { return p->wts.demand; }
+
+static inline void list_swap(struct list_head *entry1, struct list_head *entry2)
+{
+	struct list_head *pos = entry2->prev;
+
+	list_del(entry2);
+	list_replace(entry1, entry2);
+	if (pos == entry1)
+		pos = entry2;
+	list_add(entry1, pos);
+}
+
+static inline struct walt_related_thread_group *task_related_thread_group(struct task_struct *p)
+{
+	return rcu_dereference(p->wts.grp);
+}
+
+static inline bool is_min_capacity_cluster(struct walt_sched_cluster *cluster)
+{
+	return cluster->id == 0;
+}
+
+#ifndef css_tg
+#define css_tg(css) container_of((css), struct task_group, css)
+#endif
 static inline bool task_in_related_thread_group(struct task_struct *p) { return rcu_access_pointer(p->wts.grp) != NULL; }
 static inline bool walt_flag_test(struct task_struct *p, int bit) { return test_bit(bit, (unsigned long *)&p->wts.flags); }
 static inline void walt_flag_set(struct task_struct *p, int bit, bool set) { if (set) set_bit(bit, (unsigned long *)&p->wts.flags); else clear_bit(bit, (unsigned long *)&p->wts.flags); }
