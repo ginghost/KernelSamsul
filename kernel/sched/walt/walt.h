@@ -682,4 +682,13 @@ DECLARE_PER_CPU(u64, rt_task_arrival_time);
 extern bool cpus_halted_by_client(struct cpumask *cpus, enum pause_client client);
 extern u64 walt_sched_clock(void);
 
+
+#ifndef INIT_CSD
+#define INIT_CSD(_csd, _func, _info) do { \
+	(_csd)->func = (_func); \
+	(_csd)->info = (_info); \
+	(_csd)->flags = 0; \
+} while (0)
+#endif
+
 #endif /* _WALT_H */

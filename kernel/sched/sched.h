@@ -2541,6 +2541,12 @@ static inline void walt_fixup_cum_window_demand(struct rq *rq, s64 scaled_delta)
 }
 
 
+
+extern struct task_struct *pick_highest_pushable_task(struct rq *rq, int cpu);
+static inline int sched_rt_runnable(struct rq *rq)
+{
+	return rq->rt.rt_nr_running > 0;
+}
 extern struct task_struct *pick_migrate_task(struct rq *rq);
 extern int select_fallback_rq(int cpu, struct task_struct *p, bool allow_iso);
 extern struct rq *__migrate_task(struct rq *rq, struct rq_flags *rf, struct task_struct *p, int dest_cpu);

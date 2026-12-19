@@ -59,7 +59,7 @@ int stop_walt_lb_active_migration(void *data)
 			READ_ONCE(push_task->__state) == TASK_RUNNING &&
 			task_cpu(push_task) == busiest_cpu &&
 			cpu_active(target_cpu) &&
-			cpumask_test_cpu(target_cpu, push_&task->cpus_allowed)) {
+			cpumask_test_cpu(target_cpu, &push_task->cpus_allowed)) {
 		walt_detach_task(push_task, busiest_rq, target_rq);
 		push_task_detached = 1;
 	}
@@ -207,8 +207,8 @@ static void walt_lb_check_for_rotation(struct rq *src_rq)
 	double_rq_lock(src_rq, dst_rq);
 	if (walt_fair_task(dst_rq->curr) &&
 		!src_rq->active_balance && !dst_rq->active_balance &&
-		cpumask_test_cpu(dst_cpu, src_rq->&curr->cpus_allowed) &&
-		cpumask_test_cpu(src_cpu, dst_rq->&curr->cpus_allowed)) {
+		cpumask_test_cpu(dst_cpu, &src_rq->curr->cpus_allowed) &&
+		cpumask_test_cpu(src_cpu, &dst_rq->curr->cpus_allowed)) {
 		get_task_struct(src_rq->curr);
 		get_task_struct(dst_rq->curr);
 
@@ -1130,7 +1130,7 @@ void walt_sched_newidle_balance(struct rq *this_rq,
 	if (unlikely(walt_disabled))
 		return;
 
-	if (this_rq->ttwu_pending)
+	if (!llist_empty(&this_rq->wake_list))
 		done = 0;
 	else
 		walt_newidle_balance(this_rq, rf, pulled_task, done, false);
