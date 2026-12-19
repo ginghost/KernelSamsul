@@ -669,7 +669,7 @@ void walt_is_cpu_allowed(struct task_struct *p, int cpu, bool *allowed)
 		 * for cfs threads, active cpus in the affinity are allowed
 		 * but halted cpus are not allowed
 		 */
-		cpumask_and(&cpus_allowed, cpu_active_mask, p->cpus_ptr);
+		cpumask_and(&cpus_allowed, cpu_active_mask, &p->cpus_allowed);
 		cpumask_andnot(&cpus_allowed, &cpus_allowed, cpu_halt_mask);
 
 		if (!(p->flags & PF_KTHREAD)) {

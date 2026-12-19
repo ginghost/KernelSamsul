@@ -59,7 +59,7 @@ int stop_walt_lb_active_migration(void *data)
 			READ_ONCE(push_task->__state) == TASK_RUNNING &&
 			task_cpu(push_task) == busiest_cpu &&
 			cpu_active(target_cpu) &&
-			cpumask_test_cpu(target_cpu, push_task->cpus_ptr)) {
+			cpumask_test_cpu(target_cpu, push_&task->cpus_allowed)) {
 		walt_detach_task(push_task, busiest_rq, target_rq);
 		push_task_detached = 1;
 	}
@@ -207,8 +207,8 @@ static void walt_lb_check_for_rotation(struct rq *src_rq)
 	double_rq_lock(src_rq, dst_rq);
 	if (walt_fair_task(dst_rq->curr) &&
 		!src_rq->active_balance && !dst_rq->active_balance &&
-		cpumask_test_cpu(dst_cpu, src_rq->curr->cpus_ptr) &&
-		cpumask_test_cpu(src_cpu, dst_rq->curr->cpus_ptr)) {
+		cpumask_test_cpu(dst_cpu, src_rq->&curr->cpus_allowed) &&
+		cpumask_test_cpu(src_cpu, dst_rq->&curr->cpus_allowed)) {
 		get_task_struct(src_rq->curr);
 		get_task_struct(dst_rq->curr);
 
@@ -315,7 +315,7 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu, struct task_struct **pul
 	pull_me = NULL;
 	task_visited = 0;
 	list_for_each_entry_reverse(p, &src_rq->cfs_tasks, se.group_node) {
-		if (!cpumask_test_cpu(dst_cpu, p->cpus_ptr))
+		if (!cpumask_test_cpu(dst_cpu, &p->cpus_allowed))
 			continue;
 
 		if (task_on_cpu(src_rq, p))
@@ -348,7 +348,7 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu, struct task_struct **pul
 	pull_me = NULL;
 	task_visited = 0;
 	list_for_each_entry_reverse(p, &src_rq->cfs_tasks, se.group_node) {
-		if (!cpumask_test_cpu(dst_cpu, p->cpus_ptr))
+		if (!cpumask_test_cpu(dst_cpu, &p->cpus_allowed))
 			continue;
 
 		if (task_on_cpu(src_rq, p))
@@ -384,7 +384,7 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu, struct task_struct **pul
 			continue;
 
 		if (task_on_cpu(src_rq, p)) {
-			if (cpumask_test_cpu(dst_cpu, p->cpus_ptr)
+			if (cpumask_test_cpu(dst_cpu, &p->cpus_allowed)
 				&& need_active_lb(p, dst_cpu, src_cpu)) {
 				bool success;
 
@@ -809,7 +809,7 @@ static bool walt_balance_rt(struct rq *this_rq)
 	if (!p)
 		goto unlock;
 
-	if (!cpumask_test_cpu(this_cpu, p->cpus_ptr))
+	if (!cpumask_test_cpu(this_cpu, &p->cpus_allowed))
 		goto unlock;
 
 	wts = task_wts(p);
@@ -1160,7 +1160,7 @@ void sched_walt_oscillate(unsigned int busy_cpu)
 	raw_spin_lock_irqsave(&src_rq->__lock, flags);
 
 	p = src_rq->curr;
-	if (cpumask_test_cpu(dst_cpu, p->cpus_ptr)) {
+	if (cpumask_test_cpu(dst_cpu, &p->cpus_allowed)) {
 		bool success;
 
 		if (src_rq->active_balance) {

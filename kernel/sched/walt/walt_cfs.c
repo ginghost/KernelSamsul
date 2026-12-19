@@ -79,7 +79,7 @@ unsigned int sched_capacity_margin_early_down[WALT_NR_CPUS] = {
 static inline bool
 bias_to_this_cpu(struct task_struct *p, int cpu, int start_cpu)
 {
-	bool base_test = cpumask_test_cpu(cpu, p->cpus_ptr) &&
+	bool base_test = cpumask_test_cpu(cpu, &p->cpus_allowed) &&
 						cpu_active(cpu);
 
 	bool start_cap_test = !check_for_higher_capacity(start_cpu, cpu);
@@ -298,7 +298,7 @@ bool select_prev_cpu_fastpath(int prev_cpu, int start_cpu, int order_index,
 	if (!available_idle_cpu(prev_cpu))
 		return false;
 
-	if (!cpumask_test_cpu(prev_cpu, p->cpus_ptr))
+	if (!cpumask_test_cpu(prev_cpu, &p->cpus_allowed))
 		return false;
 
 	if (cpu_halted(prev_cpu))
@@ -397,9 +397,9 @@ retry:
 			if (!(search_sibling_cluster & BIT(cluster)))
 				continue;
 			cluster_id = cluster;
-			cpumask_and(&visit_cpus, p->cpus_ptr, &sched_cluster[cluster]->cpus);
+			cpumask_and(&visit_cpus, &p->cpus_allowed, &sched_cluster[cluster]->cpus);
 		} else {
-			cpumask_and(&visit_cpus, p->cpus_ptr, &cpu_array[order_index][cluster]);
+			cpumask_and(&visit_cpus, &p->cpus_allowed, &cpu_array[order_index][cluster]);
 			cluster_id = cpu_cluster(
 					cpumask_first(&cpu_array[order_index][cluster]))->id;
 		}
@@ -835,7 +835,7 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 	bool force_energy_eval = false;
 
 	if (walt_is_many_wakeup(sibling_count_hint) && prev_cpu != cpu &&
-			cpumask_test_cpu(prev_cpu, p->cpus_ptr))
+			cpumask_test_cpu(prev_cpu, &p->cpus_allowed))
 		return prev_cpu;
 
 	if (unlikely(!cpu_array))
@@ -851,7 +851,7 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 	if (pipeline_in_progress() &&
 		walt_pipeline_low_latency_task(p) &&
 		(pipeline_cpu != -1) &&
-		cpumask_test_cpu(pipeline_cpu, p->cpus_ptr) &&
+		cpumask_test_cpu(pipeline_cpu, &p->cpus_allowed) &&
 		cpu_active(pipeline_cpu) &&
 		!cpu_halted(pipeline_cpu)) {
 		if (walt_pipeline_low_latency_task(cpu_rq(pipeline_cpu)->curr)) {
@@ -890,7 +890,7 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 	 */
 	if ((wts->yield_state >= MAX_YIELD_CNT_PER_TASK_THR) &&
 	    (contiguous_yielding_windows >= MIN_CONTIGUOUS_YIELDING_WINDOW) &&
-	    (prev_cpu != -1) && cpumask_test_cpu(prev_cpu, p->cpus_ptr) &&
+	    (prev_cpu != -1) && cpumask_test_cpu(prev_cpu, &p->cpus_allowed) &&
 		cpu_active(prev_cpu) && !cpu_halted(prev_cpu)) {
 		best_energy_cpu = prev_cpu;
 		fbt_env.fastpath = YIELD_FASTPATH;
@@ -980,7 +980,7 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 	if (READ_ONCE(p->__state) == TASK_WAKING)
 		delta = task_util(p);
 
-	if (cpumask_test_cpu(prev_cpu, p->cpus_ptr) && !__cpu_overutilized(prev_cpu, delta)) {
+	if (cpumask_test_cpu(prev_cpu, &p->cpus_allowed) && !__cpu_overutilized(prev_cpu, delta)) {
 		if (trace_sched_compute_energy_enabled()) {
 			memset(&output, 0, sizeof(output));
 			prev_energy = walt_compute_energy(p, prev_cpu, pd, candidates, fbt_env.prs,

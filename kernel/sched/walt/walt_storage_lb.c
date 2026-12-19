@@ -81,7 +81,7 @@ static bool move_task(int src_cpu, int dst_cpu, cpumask_t *dst_cpu_mask_to_avoid
 		if (!walt_fair_task(p))
 			continue;
 
-		if (!cpumask_test_cpu(dst_cpu, p->cpus_ptr))
+		if (!cpumask_test_cpu(dst_cpu, &p->cpus_allowed))
 			continue;
 
 		task_visited++;

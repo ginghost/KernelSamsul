@@ -22,8 +22,13 @@
 /* 4.14 <-> 6.6 API Compatibility Layer */
 #define __lock lock
 #define __state state
-#define cpus_ptr cpus_allowed
 #define task_on_cpu(rq, p) task_running(rq, p)
+
+static inline unsigned int cpumask_last(const struct cpumask *srcp)
+{
+	return find_last_bit(cpumask_bits(srcp), nr_cpumask_bits);
+}
+#define system_32bit_el0_cpumask() cpu_possible_mask
 #define available_idle_cpu(cpu) (idle_cpu(cpu) && !cpu_isolated(cpu))
 #define raw_spin_rq_lock(rq) raw_spin_lock(&(rq)->lock)
 #define raw_spin_rq_unlock(rq) raw_spin_unlock(&(rq)->lock)
@@ -119,6 +124,7 @@ enum smart_freq_ipc_reason {
 enum freq_cap_type {
 	SMART_FREQ = 0,
 	PARTIAL_HALT_CAP,
+	HIGH_PERF_CAP,
 	MAX_FREQ_CAP,
 };
 
@@ -215,6 +221,8 @@ struct walt_rq {
 	u64 irqload_ts;
 	u64 last_irq_window;
 	u64 prev_irq_time;
+	unsigned long walt_flags;
+	unsigned int uclamp_limit[UCLAMP_CNT];
 	struct list_head mvp_tasks;
 	int num_mvp_tasks;
 	u64 mvp_arrival_time;

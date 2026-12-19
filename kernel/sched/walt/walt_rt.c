@@ -268,7 +268,7 @@ void walt_select_task_rq_rt(struct task_struct *task, int cpu,
 	 * Respect the sync flag as long as the task can run on this CPU.
 	 */
 	if (sysctl_sched_sync_hint_enable && cpu_active(this_cpu) && !cpu_halted(this_cpu) &&
-	    cpumask_test_cpu(this_cpu, task->cpus_ptr) &&
+	    cpumask_test_cpu(this_cpu, &task->cpus_allowed) &&
 	    cpumask_test_cpu(this_cpu, &wts->reduce_mask) &&
 	    walt_should_honor_rt_sync(this_cpu_rq, task, sync)) {
 		fastpath = SYNC_WAKEUP;
@@ -313,7 +313,7 @@ void walt_select_task_rq_rt(struct task_struct *task, int cpu,
 	if (packing_cpu >= 0) {
 		while (packing_cpu < WALT_NR_CPUS) {
 			if (cpumask_test_cpu(packing_cpu, &wts->reduce_mask) &&
-				cpumask_test_cpu(packing_cpu, task->cpus_ptr) &&
+				cpumask_test_cpu(packing_cpu, &task->cpus_allowed) &&
 				cpu_active(packing_cpu) &&
 				!cpu_halted(packing_cpu) &&
 				(cpu_rq(packing_cpu)->rt.rt_nr_running <= 1))
@@ -349,7 +349,7 @@ void walt_select_task_rq_rt(struct task_struct *task, int cpu,
 		cpumask_t non_halted;
 
 		/* choose the lowest-order, unhalted, allowed CPU */
-		cpumask_andnot(&non_halted, task->cpus_ptr, cpu_halt_mask);
+		cpumask_andnot(&non_halted, &task->cpus_allowed, cpu_halt_mask);
 		target = cpumask_first(&non_halted);
 		if (target < nr_cpu_ids)
 			*new_cpu = target;
@@ -379,7 +379,7 @@ void walt_rt_find_lowest_rq(struct task_struct *task,
 	if (packing_cpu >= 0) {
 		while (packing_cpu < WALT_NR_CPUS) {
 			if (cpumask_test_cpu(packing_cpu, &wts->reduce_mask) &&
-				cpumask_test_cpu(packing_cpu, task->cpus_ptr) &&
+				cpumask_test_cpu(packing_cpu, &task->cpus_allowed) &&
 				cpu_active(packing_cpu) &&
 				!cpu_halted(packing_cpu) &&
 				(cpu_rq(packing_cpu)->rt.rt_nr_running <= 2))

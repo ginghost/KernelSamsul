@@ -4586,7 +4586,7 @@ static void walt_init_once(void)
 	walt_init_window_dep();
 }
 
-static void walt_sched_init_rq(struct rq *rq)
+void walt_sched_init_rq(struct rq *rq)
 {
 	int j;
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
@@ -4650,7 +4650,7 @@ void sched_window_nr_ticks_change(void)
 	spin_unlock_irqrestore(&sched_ravg_window_lock, flags);
 }
 
-static void
+void
 walt_inc_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 {
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
@@ -4660,7 +4660,7 @@ walt_inc_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 					wts->pred_demand_scaled);
 }
 
-static void
+void
 walt_dec_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 {
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
@@ -4712,9 +4712,9 @@ static void android_rvh_set_task_cpu(void *unused, struct task_struct *p, unsign
 
 	migrate_busy_time_subtraction(p, (int) new_cpu);
 
-	if (!cpumask_test_cpu(new_cpu, p->cpus_ptr))
+	if (!cpumask_test_cpu(new_cpu, &p->cpus_allowed))
 		WALT_BUG(WALT_BUG_WALT, p, "selecting unaffined cpu=%d comm=%s(%d) affinity=0x%lx",
-			 new_cpu, p->comm, p->pid, (*(cpumask_bits(p->cpus_ptr))));
+			 new_cpu, p->comm, p->pid, (*(cpumask_bits(&p->cpus_allowed))));
 
 	if (!p->in_execve &&
 	    is_compat_thread(task_thread_info(p)) &&
@@ -4858,7 +4858,7 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 		}
 	}
 
-	trace_sched_enq_deq_task(p, 1, cpumask_bits(p->cpus_ptr)[0], is_mvp(wts));
+	trace_sched_enq_deq_task(p, 1, cpumask_bits(&p->cpus_allowed)[0], is_mvp(wts));
 }
 
 static void android_rvh_dequeue_task(void *unused, struct rq *rq,
@@ -4920,7 +4920,7 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 			waltgov_run_callback(rq, WALT_CPUFREQ_UCLAMP_BIT);
 		}
 	}
-	trace_sched_enq_deq_task(p, 0, cpumask_bits(p->cpus_ptr)[0], is_mvp(wts));
+	trace_sched_enq_deq_task(p, 0, cpumask_bits(&p->cpus_allowed)[0], is_mvp(wts));
 }
 
 static void android_rvh_update_misfit_status(void *unused, struct task_struct *p,
