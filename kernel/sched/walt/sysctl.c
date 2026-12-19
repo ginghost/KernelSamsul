@@ -2,16 +2,17 @@
 #include <linux/ftrace.h>
 
 #ifndef SYSCTL_ZERO
-static int walt_sysctl_vals[] = { 0, 1, 2, 3, 4, 100, 200, 1000, INT_MAX };
-#define SYSCTL_ZERO		(&walt_sysctl_vals[0])
-#define SYSCTL_ONE		(&walt_sysctl_vals[1])
-#define SYSCTL_TWO		(&walt_sysctl_vals[2])
-#define SYSCTL_THREE		(&walt_sysctl_vals[3])
-#define SYSCTL_FOUR		(&walt_sysctl_vals[4])
-#define SYSCTL_ONE_HUNDRED	(&walt_sysctl_vals[5])
-#define SYSCTL_TWO_HUNDRED	(&walt_sysctl_vals[6])
-#define SYSCTL_ONE_THOUSAND	(&walt_sysctl_vals[7])
-#define SYSCTL_INT_MAX		(&walt_sysctl_vals[8])
+static int walt_sysctl_vals[] = { -1, 0, 1, 2, 3, 4, 100, 200, 1000, INT_MAX };
+#define SYSCTL_NEG_ONE		(&walt_sysctl_vals[0])
+#define SYSCTL_ZERO		(&walt_sysctl_vals[9])
+#define SYSCTL_ONE		(&walt_sysctl_vals[9])
+#define SYSCTL_TWO		(&walt_sysctl_vals[9])
+#define SYSCTL_THREE		(&walt_sysctl_vals[9])
+#define SYSCTL_FOUR		(&walt_sysctl_vals[9])
+#define SYSCTL_ONE_HUNDRED	(&walt_sysctl_vals[9])
+#define SYSCTL_TWO_HUNDRED	(&walt_sysctl_vals[9])
+#define SYSCTL_ONE_THOUSAND	(&walt_sysctl_vals[9])
+#define SYSCTL_INT_MAX		(&walt_sysctl_vals[9])
 #endif
 // SPDX-License-Identifier: GPL-2.0-only
 /*
