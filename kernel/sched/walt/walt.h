@@ -372,7 +372,7 @@ extern unsigned int pipeline_swap_util_th, min_demand_for_activity_cnt;
 extern u8 contiguous_yielding_windows;
 extern unsigned int total_yield_cnt, total_sleep_cnt, walt_sched_yield_counter;
 DECLARE_PER_CPU(unsigned int, walt_yield_to_sleep);
-DECLARE_PER_CPU(int, ipc_level);
+DECLARE_PER_CPU(unsigned int, ipc_level);
 DECLARE_PER_CPU(u64, last_ipc_update);
 DECLARE_PER_CPU(u64, ipc_deactivate_ns);
 DECLARE_PER_CPU(unsigned long, ipc_cnt);
@@ -621,5 +621,40 @@ extern unsigned long cpu_util_freq_walt(int cpu, struct walt_cpu_load *walt_load
 #define CPUFREQ_REASON_IPC_SMART_FREQ_BIT	BIT(14)
 
 extern bool is_suh_max(void);
+
+
+#define WALT_CPUFREQ_PIPELINE_BUSY_BIT		BIT(9)
+#define WALT_CPUFREQ_ASYM_FIXUP_BIT		BIT(10)
+#define WALT_CPUFREQ_CONTINUE_BIT		BIT(11)
+#define WALT_CPUFREQ_TRAILBLAZER_BIT		BIT(12)
+#define WALT_FEAT_UCLAMP_FREQ_BIT		BIT(2)
+#define SCHED_HIGH_IRQ_TIMEOUT			3
+#define CPU_FIRST_ENQ_IN_WINDOW			2
+
+static inline void set_cpu_flag(int cpu, int bit, bool set)
+{
+	if (set)
+		set_bit(bit, &per_cpu(walt_rq, cpu).walt_flags);
+	else
+		clear_bit(bit, &per_cpu(walt_rq, cpu).walt_flags);
+}
+
+static inline bool is_cpu_flag_set(int cpu, int bit)
+{
+	return test_bit(bit, &per_cpu(walt_rq, cpu).walt_flags);
+}
+
+static inline bool is_per_cpu_kthread(struct task_struct *p)
+{
+	return (p->flags & PF_KTHREAD) && p->nr_cpus_allowed == 1;
+}
+
+static inline unsigned int uclamp_rq_get(struct rq *rq, enum uclamp_id clamp_id)
+{
+	return rq->uclamp[clamp_id].value;
+}
+
+extern bool now_is_sbt;
+extern bool smart_freq_init_done;
 
 #endif /* _WALT_H */
