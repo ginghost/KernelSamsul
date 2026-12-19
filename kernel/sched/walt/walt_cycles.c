@@ -131,12 +131,20 @@ u32 sched_cpu_legacy_freq(int cpu)
 	return cpu_cluster(cpu) ? cpu_cluster(cpu)->cur_freq : 0;
 }
 
+static u64 (*osm_hw_cycle_counter_cb)(int cpu);
+
+static u64 walt_osm_cycle_counter_wrapper(int cpu, u64 wc)
+{
+	return osm_hw_cycle_counter_cb(cpu);
+}
+
 int register_cpu_cycle_counter_cb(struct cpu_cycle_counter_cb *cb)
 {
 	if (!cb || !cb->get_cpu_cycle_counter)
 		return -EINVAL;
 
-	walt_get_cycle_counts_cb = cb->get_cpu_cycle_counter;
+	osm_hw_cycle_counter_cb = cb->get_cpu_cycle_counter;
+	walt_get_cycle_counts_cb = walt_osm_cycle_counter_wrapper;
 	use_cycle_counter = true;
 	complete(&walt_get_cycle_counts_cb_completion);
 	return 0;

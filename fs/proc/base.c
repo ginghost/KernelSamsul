@@ -1651,7 +1651,7 @@ sched_init_task_load_write(struct file *file, const char __user *buf,
 	if (!p)
 		return -ESRCH;
 
-	err = ({ if (init_task_load < 0 || init_task_load > 100) -EINVAL; else { p->wts.init_load_pct = init_task_load; 0; } });
+	err = ((init_task_load < 0 || init_task_load > 100) ? -EINVAL : (p->wts.init_load_pct = init_task_load, 0));
 
 	put_task_struct(p);
 
