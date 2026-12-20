@@ -3044,6 +3044,10 @@ static void cleanup_clusters(struct list_head *head)
 			wrq->cluster = &init_cluster;
 		}
 		list_del(&cluster->list);
+		for (i = 0; i < MAX_CLUSTERS; i++) {
+			if (sched_cluster[i] == cluster)
+				sched_cluster[i] = NULL;
+		}
 		num_sched_clusters--;
 		kfree(cluster);
 	}
@@ -5502,7 +5506,10 @@ static void walt_init(struct work_struct *work)
 	walt_halt_init();
 	walt_mvp_lock_ordering_init();
 
-	wait_for_completion_interruptible(&tick_sched_clock_completion);
+	if (!wait_for_completion_timeout(&tick_sched_clock_completion, 5 * HZ)) {
+		pr_err("WALT: tick clock never initialized, aborting WALT init\n");
+		return;
+	}
 
 	while (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask))) &&
 	       retries < 100) {
@@ -5512,7 +5519,12 @@ static void walt_init(struct work_struct *work)
 	if (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask))))
 		pr_warn("WALT: sd_ea still NULL after timeout, continuing init\n");
 
+	retries = 0;
 	while (!walt_update_cluster_topology()) {
+		if (++retries >= 100) {
+			pr_err("WALT: cpufreq policies not ready, aborting WALT init\n");
+			return;
+		}
 		pr_info("WALT: waiting for cpufreq policies...\n");
 		msleep(50);
 	}
@@ -5522,13 +5534,14 @@ static void walt_init(struct work_struct *work)
 	walt_init_tg_pointers();
 	walt_init_cycle_counter();
 
-	stop_machine(walt_init_stop_handler, NULL, NULL);
-
 	walt_register_sysctl();
 	walt_register_debugfs();
 
 	input_boost_init();
 	core_ctl_init();
+
+	stop_machine(walt_init_stop_handler, NULL, NULL);
+
 	walt_boost_init();
 
 	static_key_disable(&sched_feat_keys[__SCHED_FEAT_TTWU_QUEUE]);

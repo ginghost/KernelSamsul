@@ -1442,7 +1442,8 @@ static int waltgov_init(struct cpufreq_policy *policy)
 	cpufreq_enable_fast_switch(policy);
 
 	if (policy->fast_switch_possible && !policy->fast_switch_enabled)
-		BUG_ON(1);
+		pr_warn("walt: fast switch not enabled on CPU%d, using irq_work\n",
+			policy->cpu);
 
 	wg_policy = waltgov_policy_alloc(policy);
 	if (!wg_policy) {

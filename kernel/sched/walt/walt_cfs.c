@@ -1053,7 +1053,7 @@ out:
 
 fail:
 	rcu_read_unlock();
-	return -1;
+	return prev_cpu;
 }
 
 void walt_select_task_rq_fair(struct task_struct *p, int prev_cpu,
@@ -1070,6 +1070,24 @@ void walt_select_task_rq_fair(struct task_struct *p, int prev_cpu,
 	p->wake_q_count = 0;
 
 	*target_cpu = walt_find_energy_efficient_cpu(p, prev_cpu, sync, sibling_count_hint);
+
+	/*
+	 * select_task_rq_fair() feeds this straight into set_task_cpu().
+	 * Returning -1 (or an inactive CPU) would index task_group arrays
+	 * out of bounds and corrupt memory, so always fall back to a valid CPU.
+	 */
+	if (unlikely(*target_cpu < 0 || *target_cpu >= nr_cpu_ids ||
+		     !cpu_active(*target_cpu))) {
+		if (prev_cpu >= 0 && prev_cpu < nr_cpu_ids &&
+		    cpumask_test_cpu(prev_cpu, &p->cpus_allowed) &&
+		    cpu_active(prev_cpu))
+			*target_cpu = prev_cpu;
+		else
+			*target_cpu = cpumask_any_and(&p->cpus_allowed,
+						      cpu_active_mask);
+		if (unlikely(*target_cpu >= nr_cpu_ids))
+			*target_cpu = smp_processor_id();
+	}
 }
 
 /*
