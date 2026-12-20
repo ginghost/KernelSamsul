@@ -5127,7 +5127,7 @@ static void android_vh_scheduler_tick(void *unused, struct rq *rq)
 	struct walt_sched_cluster *cluster;
 	struct smart_freq_cluster_info *smart_freq_info;
 	u64 last_deactivate_ns;
-	bool inform_governor;
+	bool inform_governor = false;
 
 	if (!tick_sched_clock) {
 		/*
@@ -5265,38 +5265,6 @@ static void __maybe_unused android_rvh_update_thermal_stats(void *unused, int cp
 	update_cpu_capacity_helper(cpu);
 }
 
-static DECLARE_COMPLETION(rebuild_domains_completion);
-static void rebuild_sd_workfn(struct work_struct *work);
-static DECLARE_WORK(rebuild_sd_work, rebuild_sd_workfn);
-
-/** rebuild_sd_workfn
- *
- * rebuild the sched domains (and therefore the perf
- * domains). It is absolutely necessary that the
- * em_pds are created for each cpu device before
- * proceeding, and this must complete for walt to
- * function properly.
- */
-static void rebuild_sd_workfn(struct work_struct *work)
-{
-	int cpu;
-	struct device *cpu_dev;
-
-	for_each_possible_cpu(cpu) {
-		cpu_dev = get_cpu_device(cpu);
-		if (rcu_access_pointer(per_cpu(sd_ea, cpu)))
-			continue;
-
-		WARN_ONCE(true, "must wait for perf domains to be created");
-		schedule_work(&rebuild_sd_work);
-
-		/* do not rebuild domains yet, and do not complete this action */
-		return;
-	}
-
-	/* sched domains ready in 4.14 */
-	complete(&rebuild_domains_completion);
-}
 
 unsigned int walt_sched_yield_counter;
 void walt_do_sched_yield(void *unused, struct rq *rq)
@@ -5441,14 +5409,6 @@ static int walt_init_stop_handler(void *data)
 	int level;
 
 	read_lock(&tasklist_lock);
-	level = 0;
-	for_each_possible_cpu(cpu) {
-		if (level == 0)
-			raw_spin_lock(&cpu_rq(cpu)->__lock);
-		else
-			raw_spin_lock_nested(&cpu_rq(cpu)->__lock, level);
-		level++;
-	}
 
 	/* existing tasks get a demand of 0, including idle task */
 	for_each_process_thread(g, p) {
@@ -5459,6 +5419,15 @@ static int walt_init_stop_handler(void *data)
 		/* Create task members for idle thread */
 		init_new_task_load(cpu_rq(cpu)->idle);
 		walt_flag_set(cpu_rq(cpu)->idle, WALT_IDLE_TASK_BIT, 1);
+	}
+
+	level = 0;
+	for_each_possible_cpu(cpu) {
+		if (level == 0)
+			raw_spin_lock(&cpu_rq(cpu)->__lock);
+		else
+			raw_spin_lock_nested(&cpu_rq(cpu)->__lock, level);
+		level++;
 	}
 
 	/* post walt_init_once() a new task will get a non zero demand */
@@ -5514,6 +5483,7 @@ static void walt_remove_cpufreq_efficiencies_available(void)
 static void walt_init(struct work_struct *work)
 {
 	static atomic_t already_inited = ATOMIC_INIT(0);
+	int retries = 0;
 
 	might_sleep();
 
@@ -5534,15 +5504,13 @@ static void walt_init(struct work_struct *work)
 
 	wait_for_completion_interruptible(&tick_sched_clock_completion);
 
-	if (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask)))) {
-		/*
-		 * perf domains not properly configured.  this is a must as
-		 * create_util_to_cost depends on rd->pd being properly
-		 * initialized.
-		 */
-		schedule_work(&rebuild_sd_work);
-		wait_for_completion_interruptible(&rebuild_domains_completion);
+	while (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask))) &&
+	       retries < 100) {
+		msleep(50);
+		retries++;
 	}
+	if (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask))))
+		pr_warn("WALT: sd_ea still NULL after timeout, continuing init\n");
 
 	while (!walt_update_cluster_topology()) {
 		pr_info("WALT: waiting for cpufreq policies...\n");
@@ -5553,12 +5521,6 @@ static void walt_init(struct work_struct *work)
 	sysctl_panic_on_walt_bug = 0;
 	walt_init_tg_pointers();
 	walt_init_cycle_counter();
-
-	{
-		int cpu_pre;
-		for_each_possible_cpu(cpu_pre)
-			walt_sched_init_rq(cpu_rq(cpu_pre));
-	}
 
 	stop_machine(walt_init_stop_handler, NULL, NULL);
 

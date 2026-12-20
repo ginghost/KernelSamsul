@@ -1131,7 +1131,7 @@ void walt_sched_newidle_balance(struct rq *this_rq,
 		return;
 
 	if (!llist_empty(&this_rq->wake_list))
-		done = 0;
+		*done = 0;
 	else
 		walt_newidle_balance(this_rq, rf, pulled_task, done, false);
 }

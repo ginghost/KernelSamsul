@@ -359,13 +359,13 @@ static int start_cpus(struct cpumask *cpus, enum pause_type type, enum pause_cli
 	for_each_cpu(cpu, cpus) {
 		halt_cpu_state = per_cpu_ptr(&halt_state, cpu);
 
-		/* guarantee the halt state is updated */
-		wmb();
-
 		if (type == HALT)
 			cpumask_clear_cpu(cpu, cpu_halt_mask);
 		else
 			cpumask_clear_cpu(cpu, cpu_partial_halt_mask);
+
+		/* guarantee the halt state is updated */
+		wmb();
 
 		/* kick the cpu so it can pull tasks
 		 * after the mask has been cleared.
@@ -585,7 +585,8 @@ void walt_get_nohz_timer_target(int *cpu, bool *done)
 			goto unlock;
 	}
 
-	*cpu = default_cpu;
+	if (default_cpu >= 0 && default_cpu < nr_cpu_ids)
+		*cpu = default_cpu;
 unlock:
 	rcu_read_unlock();
 }
