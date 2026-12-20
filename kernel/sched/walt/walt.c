@@ -5514,6 +5514,7 @@ static void walt_remove_cpufreq_efficiencies_available(void)
 static void walt_init(struct work_struct *work)
 {
 	static atomic_t already_inited = ATOMIC_INIT(0);
+	return;
 
 	might_sleep();
 
