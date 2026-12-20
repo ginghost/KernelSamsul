@@ -726,9 +726,14 @@ static int ramoops_parse_dt(struct platform_device *pdev,
 	return 0;
 }
 
+extern char *saved_command_line;
+
 void notrace ramoops_console_write_buf(const char *buf, size_t size)
 {
 	struct ramoops_context *cxt = &oops_cxt;
+
+	if (saved_command_line && strstr(saved_command_line, "recovery"))
+		return;
 	persistent_ram_write(cxt->cprz, buf, size);
 }
 
