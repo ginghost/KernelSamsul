@@ -1088,6 +1088,7 @@ static struct ctl_table cluster_01[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_02[] = {
@@ -1098,6 +1099,7 @@ static struct ctl_table cluster_02[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_03[] = {
@@ -1108,6 +1110,7 @@ static struct ctl_table cluster_03[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_10[] = {
@@ -1125,6 +1128,7 @@ static struct ctl_table cluster_10[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_12[] = {
@@ -1135,6 +1139,7 @@ static struct ctl_table cluster_12[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_13[] = {
@@ -1145,6 +1150,7 @@ static struct ctl_table cluster_13[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 
@@ -1156,6 +1162,7 @@ static struct ctl_table cluster_20[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_21[] = {
@@ -1166,6 +1173,7 @@ static struct ctl_table cluster_21[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_23[] = {
@@ -1176,6 +1184,7 @@ static struct ctl_table cluster_23[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_30[] = {
@@ -1186,6 +1195,7 @@ static struct ctl_table cluster_30[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_31[] = {
@@ -1196,6 +1206,7 @@ static struct ctl_table cluster_31[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table cluster_32[] = {
@@ -1206,6 +1217,7 @@ static struct ctl_table cluster_32[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_load_sync_handler,
 	},
+	{ }
 };
 
 static struct ctl_table smart_freq_cluster0[] = {
@@ -1237,6 +1249,7 @@ static struct ctl_table smart_freq_cluster0[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_smart_freq_legacy_freq_handler,
 	},
+	{ }
 };
 
 static struct ctl_table smart_freq_cluster1[] = {
@@ -1268,6 +1281,7 @@ static struct ctl_table smart_freq_cluster1[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_smart_freq_legacy_freq_handler,
 	},
+	{ }
 };
 
 static struct ctl_table smart_freq_cluster2[] = {
@@ -1299,6 +1313,7 @@ static struct ctl_table smart_freq_cluster2[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_smart_freq_legacy_freq_handler,
 	},
+	{ }
 };
 
 static struct ctl_table smart_freq_cluster3[] = {
@@ -1330,6 +1345,7 @@ static struct ctl_table smart_freq_cluster3[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_smart_freq_legacy_freq_handler,
 	},
+	{ }
 };
 
 static struct ctl_table input_boost_sysctls[] = {
@@ -1360,6 +1376,7 @@ static struct ctl_table input_boost_sysctls[] = {
 		.extra1		= SYSCTL_ZERO,
 		.extra2		= SYSCTL_INT_MAX,
 	},
+	{ }
 };
 
 static struct ctl_table walt_table[] = {
