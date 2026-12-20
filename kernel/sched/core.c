@@ -3166,7 +3166,6 @@ int sched_fork(unsigned long clone_flags, struct task_struct *p)
 	unsigned long flags;
 	int cpu;
 
-	walt_init_new_task_load(p);
 	walt_sched_fork(p);
 	cpu = get_cpu();
 	__sched_fork(clone_flags, p);
@@ -7265,7 +7264,7 @@ void __init sched_init(void)
 	 * when this runqueue becomes "idle".
 	 */
 	init_idle(current, smp_processor_id());
-	walt_init_new_task_load(current);
+	walt_sched_fork(current);
 
 	calc_load_update = jiffies + LOAD_FREQ;
 
