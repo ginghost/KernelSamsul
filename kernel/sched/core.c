@@ -2862,8 +2862,6 @@ try_to_wake_up(struct task_struct *p, unsigned int state, int wake_flags,
 	 */
 	smp_cond_load_acquire(&p->on_cpu, !VAL);
 
-	walt_try_to_wake_up(p);
-
 	p->sched_contributes_to_load = !!task_contributes_to_load(p);
 	p->state = TASK_WAKING;
 
@@ -2893,8 +2891,17 @@ try_to_wake_up(struct task_struct *p, unsigned int state, int wake_flags,
 stat:
 	ttwu_stat(p, cpu, wake_flags);
 out:
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	if (success)
+		get_task_struct(p);
+#endif
 	raw_spin_unlock_irqrestore(&p->pi_lock, flags);
-
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	if (success) {
+		walt_try_to_wake_up(p);
+		put_task_struct(p);
+	}
+#endif
 
 	return success;
 }
