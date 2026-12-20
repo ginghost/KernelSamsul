@@ -23,6 +23,9 @@ void walt_init_tg(struct task_group *tg)
 {
 	struct walt_task_group *wtg;
 
+	if (!tg)
+		return;
+
 	wtg = tg;
 
 	wtg->colocate = false;

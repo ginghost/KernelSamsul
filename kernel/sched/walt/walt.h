@@ -503,8 +503,8 @@ static inline unsigned long uclamp_task_util(struct task_struct *p) { return cla
 static inline bool task_fits_capacity(struct task_struct *p, int cpu) { return capacity_orig_of(cpu) * 1024 > uclamp_task_util(p) * sched_capacity_margin_up[cpu]; }
 static inline bool task_fits_max(struct task_struct *p, int cpu) { return is_max_possible_cluster_cpu(cpu) || task_fits_capacity(p, cpu); }
 static inline void walt_irq_work_queue(struct irq_work *work) { irq_work_queue(work); }
-#define WALT_BUG(type, p, fmt, ...) do { pr_err_ratelimited("WALT-BUG: " fmt, ##__VA_ARGS__); BUG_ON(sysctl_panic_on_walt_bug); } while (0)
-#define WALT_PANIC(cond) BUG_ON((cond) && sysctl_panic_on_walt_bug)
+#define WALT_BUG(type, p, fmt, ...) do { pr_err_ratelimited("WALT-BUG: " fmt, ##__VA_ARGS__); WARN_ON_ONCE(1); } while (0)
+#define WALT_PANIC(cond) WARN_ON_ONCE(cond)
 #define WALT_BUG_UPSTREAM 1
 #define WALT_BUG_WALT 2
 #define WALT_BUG_BRINGUP 3

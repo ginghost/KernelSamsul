@@ -40,7 +40,7 @@ void walt_config(void)
 	sysctl_sched_many_wakeup_threshold = WALT_MANY_WAKEUP_DEFAULT;
 	sysctl_walt_rtg_cfs_boost_prio = 99; /* disabled by default */
 	sysctl_sched_sync_hint_enable = 1;
-	sysctl_panic_on_walt_bug = walt_debug_initial_values();
+	sysctl_panic_on_walt_bug = 0;
 	sysctl_sched_skip_sp_newly_idle_lb = 1;
 	sysctl_sched_hyst_min_coloc_ns = 80000000;
 	sysctl_sched_idle_enough = SCHED_IDLE_ENOUGH_DEFAULT;

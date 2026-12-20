@@ -1429,6 +1429,9 @@ bool waltgov_disabled = true;
 static int waltgov_init(struct cpufreq_policy *policy)
 {
 	struct waltgov_policy *wg_policy;
+
+	if (unlikely(walt_disabled))
+		return -EAGAIN;
 	struct waltgov_tunables *tunables;
 	int ret = 0;
 
