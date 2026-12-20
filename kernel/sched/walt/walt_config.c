@@ -250,5 +250,11 @@ void walt_config(void)
 		 */
 		soc_feat_unset(SOC_ENABLE_THERMAL_HALT_LOW_FREQ_BIT);
 
+	} else if (!strcmp(name, "ATOLL")) {
+		soc_sched_lib_name_capacity = 2;
+		trailblazer_floor_freq[0] = 1017600;
+		trailblazer_floor_freq[1] = 1113600;
+		debugfs_walt_features |= WALT_FEAT_TRAILBLAZER_BIT;
+		soc_feat_unset(SOC_ENABLE_THERMAL_HALT_LOW_FREQ_BIT);
 	}
 }

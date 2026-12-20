@@ -2968,6 +2968,7 @@ static struct walt_sched_cluster init_cluster = {
 	.max_possible_freq	= 1,
 	.aggr_grp_load		= 0,
 	.found_ts		= 0,
+	.smart_freq_info	= &default_freq_config[0],
 };
 
 static void init_clusters(void)
@@ -3332,11 +3333,17 @@ static void walt_init_cycle_counter(void)
 	char *walt_cycle_cntr_path = "/soc/walt";
 	struct device_node *np = NULL;
 
+	if (walt_get_cycle_counts_cb)
+		return;
+
 	if (soc_feat(SOC_ENABLE_SW_CYCLE_COUNTER_BIT)) {
 		walt_cycle_counter_init();
 	} else {
 		np = of_find_node_by_path(walt_cycle_cntr_path);
-		of_platform_populate(np, NULL, NULL, NULL);
+		if (np)
+			of_platform_populate(np, NULL, NULL, NULL);
+		if (!walt_get_cycle_counts_cb)
+			walt_cycle_counter_init();
 	}
 
 	wait_for_completion_interruptible(&walt_get_cycle_counts_cb_completion);

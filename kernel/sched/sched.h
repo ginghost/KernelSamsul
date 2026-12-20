@@ -2403,6 +2403,9 @@ static inline void waltgov_run_callback(struct rq *rq, unsigned int flags)
 {
 	struct waltgov_callback *cb;
 
+	if (unlikely(walt_disabled))
+		return;
+
 	cb = rcu_dereference_sched(*per_cpu_ptr(&waltgov_cb_data, cpu_of(rq)));
 	if (cb)
 		cb->func(cb, sched_ktime_clock(), flags);
