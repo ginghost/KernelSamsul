@@ -3263,7 +3263,7 @@ static void find_cache_siblings(void)
 	}
 }
 
-static void walt_update_cluster_topology(void)
+static bool walt_update_cluster_topology(void)
 {
 	struct cpumask cpus = *cpu_possible_mask;
 	struct cpumask cluster_cpus;
@@ -3280,7 +3280,7 @@ static void walt_update_cluster_topology(void)
 		if (cpumask_empty(&cluster_cpus)) {
 			WARN(1, "WALT: Invalid cpu topology!!");
 			cleanup_clusters(&new_head);
-			return;
+			return false;
 		}
 		cpumask_andnot(&cpus, &cpus, &cluster_cpus);
 		add_cluster(&cluster_cpus, &new_head);
@@ -3293,11 +3293,10 @@ static void walt_update_cluster_topology(void)
 		struct cpufreq_policy *policy;
 
 		policy = cpufreq_cpu_get_raw(cluster_first_cpu(cluster));
-		/*
-		 * walt_update_cluster_topology() must be called AFTER policies
-		 * for all cpus are initialized. If not, simply BUG().
-		 */
-		WALT_PANIC(!policy);
+		if (!policy) {
+			cleanup_clusters(&new_head);
+			return false;
+		}
 
 		if (policy) {
 			cluster->max_possible_freq = policy->cpuinfo.max_freq;
@@ -3326,6 +3325,7 @@ static void walt_update_cluster_topology(void)
 
 	create_util_to_cost();
 	walt_clusters_parsed = true;
+	return true;
 }
 
 static void walt_init_cycle_counter(void)
@@ -4630,10 +4630,13 @@ void walt_sched_init_rq(struct rq *rq)
 	for (j = 0; j < NUM_TRACKED_WINDOWS; j++) {
 		memset(&wrq->load_subs[j], 0,
 				sizeof(struct load_subtractions));
-		wrq->top_tasks[j] = kcalloc(NUM_LOAD_INDICES,
-				sizeof(u8), GFP_ATOMIC | GFP_NOWAIT);
-		/* No other choice */
-		BUG_ON(!wrq->top_tasks[j]);
+		if (!wrq->top_tasks[j]) {
+			wrq->top_tasks[j] = kcalloc(NUM_LOAD_INDICES,
+					sizeof(u8), GFP_ATOMIC | GFP_NOWAIT);
+			BUG_ON(!wrq->top_tasks[j]);
+		} else {
+			memset(wrq->top_tasks[j], 0, NUM_LOAD_INDICES * sizeof(u8));
+		}
 		clear_top_tasks_bitmap(wrq->top_tasks_bitmap[j]);
 	}
 	wrq->notif_pending = false;
@@ -5541,11 +5544,21 @@ static void walt_init(struct work_struct *work)
 		wait_for_completion_interruptible(&rebuild_domains_completion);
 	}
 
-	walt_update_cluster_topology();
+	while (!walt_update_cluster_topology()) {
+		pr_info("WALT: waiting for cpufreq policies...\n");
+		msleep(50);
+	}
 	walt_remove_cpufreq_efficiencies_available();
 	walt_config();
+	sysctl_panic_on_walt_bug = 0;
 	walt_init_tg_pointers();
 	walt_init_cycle_counter();
+
+	{
+		int cpu_pre;
+		for_each_possible_cpu(cpu_pre)
+			walt_sched_init_rq(cpu_rq(cpu_pre));
+	}
 
 	stop_machine(walt_init_stop_handler, NULL, NULL);
 
