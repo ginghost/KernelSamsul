@@ -4820,11 +4820,6 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 	}
 
 	wallclock = walt_rq_clock(rq);
-	if (wts->enqueue_after_migration != 0) {
-		wallclock = walt_sched_clock();
-		migrate_busy_time_addition(p, cpu_of(rq), wallclock);
-		wts->enqueue_after_migration = 0;
-	}
 
 	wts->prev_on_rq = 1;
 	wts->prev_on_rq_cpu = cpu_of(rq);
@@ -4841,6 +4836,12 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 
 	if (!double_enqueue)
 		walt_inc_cumulative_runnable_avg(rq, p);
+
+	if (wts->enqueue_after_migration != 0) {
+		wallclock = walt_sched_clock();
+		migrate_busy_time_addition(p, cpu_of(rq), wallclock);
+		wts->enqueue_after_migration = 0;
+	}
 
 
 
@@ -5452,8 +5453,10 @@ static int walt_init_stop_handler(void *data)
 	}
 
 	for_each_process_thread(g, p) {
-		if (task_on_rq_queued(p) && walt_fair_task(p))
+		if (task_on_rq_queued(p) && walt_fair_task(p)) {
 			inc_rq_walt_stats(task_rq(p), p);
+			walt_inc_cumulative_runnable_avg(task_rq(p), p);
+		}
 	}
 
 	atomic64_set(&walt_irq_work_lastq_ws, tick_sched_clock);
