@@ -3872,6 +3872,9 @@ void scheduler_tick(void)
 	psi_task_tick(rq);
 
 	cpufreq_update_util(rq, 0);
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	walt_tick_entry(rq);
+#endif
 	rq_unlock(rq, &rf);
 
 	walt_scheduler_tick();

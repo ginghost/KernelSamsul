@@ -5614,11 +5614,15 @@ void walt_try_to_wake_up(struct task_struct *p)
 	android_rvh_try_to_wake_up(NULL, p);
 }
 
+void walt_tick_entry(struct rq *rq)
+{
+	android_rvh_tick_entry(NULL, rq);
+}
+
 void walt_scheduler_tick(void)
 {
 	struct rq *rq = this_rq();
 
-	android_rvh_tick_entry(NULL, rq);
 	android_vh_scheduler_tick(NULL, rq);
 	long_running_rt_task_notifier(NULL, rq);
 }

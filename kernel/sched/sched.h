@@ -2577,6 +2577,7 @@ extern void walt_sched_init_rq(struct rq *rq);
 extern void walt_init_new_task_load(struct task_struct *p);
 extern void walt_try_to_wake_up(struct task_struct *p);
 extern void walt_scheduler_tick(void);
+extern void walt_tick_entry(struct rq *rq);
 extern void walt_schedule(struct task_struct *prev, struct task_struct *next, bool preempt);
 extern void walt_sched_fork(struct task_struct *p);
 extern void walt_task_dead(struct task_struct *p);
@@ -2633,6 +2634,7 @@ static inline void walt_sched_init_rq(struct rq *rq) { }
 static inline void walt_init_new_task_load(struct task_struct *p) { }
 static inline void walt_try_to_wake_up(struct task_struct *p) { }
 static inline void walt_scheduler_tick(void) { }
+static inline void walt_tick_entry(struct rq *rq) { }
 static inline void walt_schedule(struct task_struct *prev, struct task_struct *next, bool preempt) { }
 static inline void walt_sched_fork(struct task_struct *p) { }
 static inline void walt_task_dead(struct task_struct *p) { }
