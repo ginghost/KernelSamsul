@@ -2470,7 +2470,7 @@ unsigned long uclamp_util_with(struct rq *rq, unsigned long util,
 
 	if (p) {
 		min_util = max(min_util, uclamp_eff_value(p, UCLAMP_MIN));
-		max_util = max(max_util, uclamp_eff_value(p, UCLAMP_MAX));
+		max_util = min(max_util, uclamp_eff_value(p, UCLAMP_MAX));
 	}
 
 	/*

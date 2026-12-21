@@ -5451,6 +5451,11 @@ static int walt_init_stop_handler(void *data)
 		wrq->window_start = tick_sched_clock;
 	}
 
+	for_each_process_thread(g, p) {
+		if (task_on_rq_queued(p) && walt_fair_task(p))
+			inc_rq_walt_stats(task_rq(p), p);
+	}
+
 	atomic64_set(&walt_irq_work_lastq_ws, tick_sched_clock);
 
 	create_default_coloc_group();

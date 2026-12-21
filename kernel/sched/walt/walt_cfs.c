@@ -1472,6 +1472,9 @@ void inc_rq_walt_stats(struct rq *rq, struct task_struct *p)
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 	struct walt_task_struct *wts = task_wts(p);
 
+	wrq->walt_stats.cumulative_runnable_avg_scaled += wts->demand_scaled;
+	wrq->walt_stats.pred_demands_sum_scaled += wts->pred_demand_scaled;
+
 	if (wts->misfit)
 		wrq->walt_stats.nr_big_tasks++;
 
@@ -1487,6 +1490,15 @@ void dec_rq_walt_stats(struct rq *rq, struct task_struct *p)
 {
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 	struct walt_task_struct *wts = task_wts(p);
+
+	if (wrq->walt_stats.cumulative_runnable_avg_scaled >= wts->demand_scaled)
+		wrq->walt_stats.cumulative_runnable_avg_scaled -= wts->demand_scaled;
+	else
+		wrq->walt_stats.cumulative_runnable_avg_scaled = 0;
+	if (wrq->walt_stats.pred_demands_sum_scaled >= wts->pred_demand_scaled)
+		wrq->walt_stats.pred_demands_sum_scaled -= wts->pred_demand_scaled;
+	else
+		wrq->walt_stats.pred_demands_sum_scaled = 0;
 
 	if (wts->misfit)
 		wrq->walt_stats.nr_big_tasks--;
