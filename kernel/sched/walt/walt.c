@@ -341,17 +341,17 @@ fixup_cumulative_runnable_avg(struct rq *rq,
 			 raw_smp_processor_id(), p->comm, p->pid, rq->cpu);
 
 	if (cumulative_runnable_avg_scaled < 0) {
-		WALT_BUG(WALT_BUG_WALT, p, "on CPU %d task ds=%hu is higher than cra=%llu\n",
-			 raw_smp_processor_id(), wts->demand_scaled,
-			 stats->cumulative_runnable_avg_scaled);
+		WALT_BUG(WALT_BUG_WALT, p, "on CPU %d task %s(%d) ds=%hu delta=%lld is higher than cra=%llu\n",
+			 raw_smp_processor_id(), p->comm, p->pid, wts->demand_scaled,
+			 demand_scaled_delta, stats->cumulative_runnable_avg_scaled);
 		cumulative_runnable_avg_scaled = 0;
 	}
 	stats->cumulative_runnable_avg_scaled = (u64)cumulative_runnable_avg_scaled;
 
 	if (pred_demands_sum_scaled < 0) {
-		WALT_BUG(WALT_BUG_WALT, p, "on CPU %d task pds=%hu is higher than pds_sum=%llu\n",
-			 raw_smp_processor_id(), wts->pred_demand_scaled,
-			 stats->pred_demands_sum_scaled);
+		WALT_BUG(WALT_BUG_WALT, p, "on CPU %d task %s(%d) pds=%hu delta=%lld is higher than pds_sum=%llu\n",
+			 raw_smp_processor_id(), p->comm, p->pid, wts->pred_demand_scaled,
+			 pred_demand_scaled_delta, stats->pred_demands_sum_scaled);
 		pred_demands_sum_scaled = 0;
 	}
 	stats->pred_demands_sum_scaled = (u64)pred_demands_sum_scaled;
