@@ -370,7 +370,6 @@ void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
 
 	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats, task_load_delta,
 				      pred_demand_delta);
-	walt_fixup_cum_window_demand(rq, task_load_delta);
 }
 
 static void rollover_cpu_window(struct rq *rq, bool full_window);
@@ -449,7 +448,6 @@ update_window_start(struct rq *rq, u64 wallclock, int event)
 
 	nr_windows = div64_u64(delta, sched_ravg_window);
 	wrq->window_start += (u64)nr_windows * (u64)sched_ravg_window;
-	rq->cum_window_demand_scaled = wrq->walt_stats.cumulative_runnable_avg_scaled;
 
 	wrq->prev_window_size = sched_ravg_window;
 
@@ -4679,8 +4677,6 @@ walt_inc_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 
 	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats, wts->demand_scaled,
 					wts->pred_demand_scaled);
-	if (p->on_rq || (wts->last_sleep_ts < wrq->window_start))
-		walt_fixup_cum_window_demand(rq, wts->demand_scaled);
 }
 
 void
@@ -4692,8 +4688,6 @@ walt_dec_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats,
 				      -(s64)wts->demand_scaled,
 				      -(s64)wts->pred_demand_scaled);
-	if (task_on_rq_migrating(p) || READ_ONCE(p->__state) == TASK_RUNNING)
-		walt_fixup_cum_window_demand(rq, -(s64)wts->demand_scaled);
 }
 
 static void android_rvh_wake_up_new_task(void *unused, struct task_struct *new)
@@ -5615,9 +5609,9 @@ void sched_update_cpu_freq_min_max(const cpumask_t *cpus, u32 fmin, u32 fmax)
 }
 
 /* Direct 4.14 <-> 6.6 Runtime Bridges (replacing Android Vendor Hooks) */
-void walt_enqueue_task(struct rq *rq, struct task_struct *p)
+void walt_enqueue_task(struct rq *rq, struct task_struct *p, int flags)
 {
-	android_rvh_enqueue_task(NULL, rq, p, 0);
+	android_rvh_enqueue_task(NULL, rq, p, flags);
 }
 
 void walt_dequeue_task(struct rq *rq, struct task_struct *p)

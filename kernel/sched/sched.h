@@ -1845,11 +1845,11 @@ static inline void sched_update_tick_dependency(struct rq *rq) { }
 #endif
 
 #if IS_ENABLED(CONFIG_SCHED_WALT)
-extern void walt_enqueue_task(struct rq *rq, struct task_struct *p);
+extern void walt_enqueue_task(struct rq *rq, struct task_struct *p, int flags);
 extern void walt_dequeue_task(struct rq *rq, struct task_struct *p);
 extern void sched_update_nr_prod(int cpu, int enq);
 #else
-static inline void walt_enqueue_task(struct rq *rq, struct task_struct *p) { }
+static inline void walt_enqueue_task(struct rq *rq, struct task_struct *p, int flags) { }
 static inline void walt_dequeue_task(struct rq *rq, struct task_struct *p) { }
 static inline void sched_update_nr_prod(int cpu, int enq) { }
 #endif
@@ -2029,10 +2029,6 @@ static inline unsigned long cpu_util_cum(int cpu)
 	u64 util = cpu_rq(cpu)->cfs.avg.util_avg;
 	unsigned long capacity = capacity_orig_of(cpu);
 
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-	if (!walt_disabled)
-		util = cpu_rq(cpu)->cum_window_demand_scaled;
-#endif
 	return (util >= capacity) ? capacity : util;
 }
 

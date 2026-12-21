@@ -336,6 +336,7 @@ static inline bool check_for_higher_capacity(int c1, int c2) { return capacity_o
 
 extern unsigned int sched_ravg_window;
 extern unsigned int sched_load_granule;
+extern unsigned int walt_scale_demand_divisor;
 extern unsigned int walt_rotation_enabled;
 extern unsigned int sched_boost_type;
 enum sched_boost_policy {
@@ -446,7 +447,7 @@ struct compute_energy_output {
 
 static inline u64 scale_time_to_util(u64 d)
 {
-	do_div(d, sched_load_granule);
+	do_div(d, walt_scale_demand_divisor);
 	return d;
 }
 
