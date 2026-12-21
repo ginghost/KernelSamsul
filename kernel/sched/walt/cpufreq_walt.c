@@ -479,7 +479,8 @@ static unsigned int get_next_freq(struct waltgov_policy *wg_policy,
 		wg_driv_cpu->reasons |= CPUFREQ_REASON_UCLAMP_BIT;
 
 	if (wg_policy->cached_raw_freq && freq == wg_policy->cached_raw_freq &&
-		!wg_policy->need_freq_update) {
+		!wg_policy->need_freq_update &&
+		wg_policy->next_freq == policy->cur) {
 		final_freq = 0;
 		goto out;
 	}
@@ -488,8 +489,12 @@ static unsigned int get_next_freq(struct waltgov_policy *wg_policy,
 
 	final_freq = cpufreq_driver_resolve_freq(policy, freq);
 
-	if (!waltgov_update_next_freq(wg_policy, time, final_freq, freq))
-		final_freq = 0;
+	if (!waltgov_update_next_freq(wg_policy, time, final_freq, freq)) {
+		if (wg_policy->cached_raw_freq && policy->cur != final_freq)
+			__waltgov_update_next_freq(wg_policy, time, final_freq, freq);
+		else
+			final_freq = 0;
+	}
 out:
 	trace_waltgov_next_freq(policy, util, max, raw_freq, freq,
 				wg_policy->cached_raw_freq, wg_policy->need_freq_update,
