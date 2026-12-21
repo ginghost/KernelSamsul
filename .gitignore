@@ -135,3 +135,4 @@ kernel/configs/android-*.cfg
 #
 Android.bp
 alldiff.txt
+/module/
