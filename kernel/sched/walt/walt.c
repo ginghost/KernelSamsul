@@ -5538,13 +5538,14 @@ static void walt_init(struct work_struct *work)
 	walt_init_tg_pointers();
 	walt_init_cycle_counter();
 
+
+	stop_machine(walt_init_stop_handler, NULL, NULL);
+
 	walt_register_sysctl();
 	walt_register_debugfs();
 
 	input_boost_init();
 	core_ctl_init();
-
-	stop_machine(walt_init_stop_handler, NULL, NULL);
 
 	walt_boost_init();
 
