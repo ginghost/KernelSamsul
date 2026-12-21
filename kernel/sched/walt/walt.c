@@ -342,10 +342,11 @@ fixup_cumulative_runnable_avg(struct rq *rq,
 
 	if (cumulative_runnable_avg_scaled < 0) {
 		WALT_BUG(WALT_BUG_WALT, p,
-			 "on CPU %d task %s(%d) ds=%hu delta=%lld cra=%llu on_rq=%d task_cpu=%d prev_on_rq=%d prev_cpu=%d\n",
+			 "on CPU %d task %s(%d) ds=%hu delta=%lld cra=%llu on_rq=%d task_cpu=%d prev_on_rq=%d prev_cpu=%d prio=%d\n",
 			 raw_smp_processor_id(), p->comm, p->pid, wts->demand_scaled,
 			 demand_scaled_delta, stats->cumulative_runnable_avg_scaled,
-			 p->on_rq, task_cpu(p), wts->prev_on_rq, wts->prev_on_rq_cpu);
+			 p->on_rq, task_cpu(p), wts->prev_on_rq, wts->prev_on_rq_cpu,
+			 p->prio);
 		cumulative_runnable_avg_scaled = 0;
 	}
 	stats->cumulative_runnable_avg_scaled = (u64)cumulative_runnable_avg_scaled;
@@ -4921,9 +4922,6 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 		WALT_BUG(WALT_BUG_UPSTREAM, p, "dequeue cpu %d not same as enqueue %d\n",
 			 cpu_of(rq), wts->prev_on_rq_cpu);
 
-	/* no longer on a cpu */
-	wts->prev_on_rq_cpu = -1;
-
 	/* catch double deq */
 	if (wts->prev_on_rq == 2) {
 		WALT_BUG(WALT_BUG_UPSTREAM, p, "double dequeue detected: task_cpu=%d new_cpu=%d\n",
@@ -4931,7 +4929,6 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 		double_dequeue = true;
 	}
 
-	wts->prev_on_rq = 2;
 	if (p == wrq->ed_task)
 		is_ed_task_present(rq, walt_rq_clock(rq), p);
 
@@ -4945,6 +4942,11 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 
 	if (!double_dequeue)
 		walt_dec_cumulative_runnable_avg(rq, p);
+
+	/* no longer on a cpu (dilakukan setelah dec agar WALT-BUG
+	 * menampilkan state sebelum di-overwrite) */
+	wts->prev_on_rq_cpu = -1;
+	wts->prev_on_rq = 2;
 
 	if (walt_feat(WALT_FEAT_UCLAMP_FREQ_BIT)) {
 		unsigned long min, max;
