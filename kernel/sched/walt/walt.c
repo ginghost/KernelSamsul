@@ -2550,15 +2550,19 @@ update_task_rq_cpu_cycles(struct task_struct *p, struct rq *rq, int event,
  */
 static inline int run_walt_irq_work_rollover(u64 old_window_start, struct rq *rq)
 {
-	u64 result;
+	u64 result, last;
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 
 	if (old_window_start == wrq->window_start)
 		return 0;
 
-	result = atomic64_cmpxchg(&walt_irq_work_lastq_ws, old_window_start,
-				   wrq->window_start);
-	if (result == old_window_start) {
+	last = atomic64_read(&walt_irq_work_lastq_ws);
+	if (wrq->window_start <= last)
+		return 0;
+
+	result = atomic64_cmpxchg(&walt_irq_work_lastq_ws, last,
+				  wrq->window_start);
+	if (result == last) {
 		walt_irq_work_queue(&walt_cpufreq_irq_work);
 		trace_walt_window_rollover(wrq->window_start);
 		return 1;
@@ -2566,6 +2570,7 @@ static inline int run_walt_irq_work_rollover(u64 old_window_start, struct rq *rq
 
 	return 0;
 }
+
 
 static inline void set_bits(struct walt_task_struct *wts,
 		int nr_bits, bool set_bit)
@@ -5501,7 +5506,6 @@ static void walt_remove_cpufreq_efficiencies_available(void)
 static void walt_init(struct work_struct *work)
 {
 	static atomic_t already_inited = ATOMIC_INIT(0);
-	int retries = 0;
 
 	might_sleep();
 
@@ -5520,25 +5524,11 @@ static void walt_init(struct work_struct *work)
 	walt_halt_init();
 	walt_mvp_lock_ordering_init();
 
-	if (!wait_for_completion_timeout(&tick_sched_clock_completion, 5 * HZ)) {
-		pr_err("WALT: tick clock never initialized, aborting WALT init\n");
-		return;
-	}
+	wait_for_completion_interruptible(&tick_sched_clock_completion);
 
-	while (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask))) &&
-	       retries < 100) {
+	while (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask))))
 		msleep(50);
-		retries++;
-	}
-	if (!rcu_access_pointer(per_cpu(sd_ea, cpumask_first(cpu_online_mask))))
-		pr_warn("WALT: sd_ea still NULL after timeout, continuing init\n");
-
-	retries = 0;
 	while (!walt_update_cluster_topology()) {
-		if (++retries >= 100) {
-			pr_err("WALT: cpufreq policies not ready, aborting WALT init\n");
-			return;
-		}
 		pr_info("WALT: waiting for cpufreq policies...\n");
 		msleep(50);
 	}
