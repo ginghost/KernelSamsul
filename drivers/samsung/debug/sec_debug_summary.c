@@ -638,7 +638,7 @@ static void summary_set_lpm_info_runqueues(void)
 #ifdef CONFIG_SCHED_WALT
 int __weak get_num_clusters(void)
 {
-	return num_clusters;
+	return &num_clusters ? num_clusters : 0;
 }
 #endif
 
