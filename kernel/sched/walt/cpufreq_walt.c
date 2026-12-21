@@ -234,9 +234,17 @@ static void waltgov_fast_switch(struct waltgov_policy *wg_policy, u64 time,
 			      unsigned int next_freq)
 {
 	struct cpufreq_policy *policy = wg_policy->policy;
+	unsigned int freq;
 
 	waltgov_track_cycles(wg_policy, wg_policy->policy->cur, time);
-	cpufreq_driver_fast_switch(policy, next_freq);
+	freq = cpufreq_driver_fast_switch(policy, next_freq);
+	/*
+	 * 4.14's cpufreq core does not update policy->cur after a fast
+	 * switch (the old 4.14 walt governor did it explicitly). avg_cap,
+	 * rate limiting and limits handling all depend on it.
+	 */
+	if (freq)
+		policy->cur = freq;
 }
 
 static void waltgov_deferred_update(struct waltgov_policy *wg_policy, u64 time,

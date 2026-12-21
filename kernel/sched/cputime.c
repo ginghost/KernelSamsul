@@ -75,7 +75,16 @@ void irqtime_account_irq(struct task_struct *curr)
 	else if (in_serving_softirq() && curr != this_cpu_ksoftirqd())
 		irqtime_account_delta(irqtime, delta, CPUTIME_SOFTIRQ);
 #if IS_ENABLED(CONFIG_SCHED_WALT)
-	walt_account_irq(curr, cpu, delta, false);
+	/*
+	 * 4.14 calls irqtime_account_irq() on IRQ entry and exit. Only the
+	 * exit path has IRQ time to account; on entry we just snapshot the
+	 * idle task's cycle counter. Treating entry like exit accounts the
+	 * preceding idle period as busy time and inflates util/frequency.
+	 */
+	if (hardirq_count() || in_serving_softirq())
+		walt_account_irq(curr, cpu, delta, false);
+	else if (curr != this_cpu_ksoftirqd())
+		walt_account_irq(curr, cpu, delta, true);
 #endif
 }
 EXPORT_SYMBOL_GPL(irqtime_account_irq);

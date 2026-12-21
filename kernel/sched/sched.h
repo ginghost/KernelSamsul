@@ -2375,6 +2375,7 @@ struct waltgov_callback {
 };
 
 DECLARE_PER_CPU(struct waltgov_callback *, waltgov_cb_data);
+extern u64 walt_sched_clock(void);
 
 static inline void waltgov_add_callback(int cpu, struct waltgov_callback *cb,
 			void (*func)(struct waltgov_callback *cb, u64 time,
@@ -2404,7 +2405,7 @@ static inline void waltgov_run_callback(struct rq *rq, unsigned int flags)
 
 	cb = rcu_dereference_sched(*per_cpu_ptr(&waltgov_cb_data, cpu_of(rq)));
 	if (cb)
-		cb->func(cb, sched_ktime_clock(), flags);
+		cb->func(cb, walt_sched_clock(), flags);
 }
 
 static inline void cpufreq_update_util(struct rq *rq, unsigned int flags)

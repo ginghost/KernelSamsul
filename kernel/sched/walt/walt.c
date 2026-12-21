@@ -355,6 +355,14 @@ fixup_cumulative_runnable_avg(struct rq *rq,
 		pred_demands_sum_scaled = 0;
 	}
 	stats->pred_demands_sum_scaled = (u64)pred_demands_sum_scaled;
+
+	/*
+	 * 4.14 still reads rq->walt_stats from cpu_util() and legacy trace
+	 * events. Mirror the real per-cpu walt_rq stats so those readers
+	 * never see stale zeros.
+	 */
+	if (stats == &per_cpu(walt_rq, cpu_of(rq)).walt_stats)
+		rq->walt_stats = *stats;
 }
 
 void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
