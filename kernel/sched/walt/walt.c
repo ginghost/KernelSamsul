@@ -4712,8 +4712,9 @@ static void android_rvh_wake_up_new_task(void *unused, struct task_struct *new)
 	mark_task_starting(new);
 }
 
-static void walt_cpu_frequency_limits(void *unused, unsigned int min_freq,
-				      unsigned int max_freq, unsigned int cpu)
+/* tracepoint cpu_frequency_limits passes (max_freq, min_freq, cpu_id) */
+static void walt_cpu_frequency_limits(void *unused, unsigned int max_freq,
+				      unsigned int min_freq, unsigned int cpu)
 {
 	struct walt_sched_cluster *cluster = cpu_cluster(cpu);
 
