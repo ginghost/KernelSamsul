@@ -522,6 +522,11 @@ void walt_get_nohz_timer_target(int *cpu, bool *done)
 	struct sched_domain *sd;
 	cpumask_t active_unhalted;
 
+	if (unlikely(walt_disabled)) {
+		*done = false;
+		return;
+	}
+
 	*done = true;
 	cpumask_andnot(&active_unhalted, cpu_active_mask, cpu_halt_mask);
 

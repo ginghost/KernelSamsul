@@ -1429,9 +1429,6 @@ bool waltgov_disabled = true;
 static int waltgov_init(struct cpufreq_policy *policy)
 {
 	struct waltgov_policy *wg_policy;
-
-	if (unlikely(walt_disabled))
-		return -EAGAIN;
 	struct waltgov_tunables *tunables;
 	int ret = 0;
 
@@ -1472,9 +1469,9 @@ static int waltgov_init(struct cpufreq_policy *policy)
 			-1, sizeof(tunables->zone_util_pct));
 	memset(wg_policy->zone_util, -1, sizeof(wg_policy->zone_util));
 
-	if (is_min_possible_cluster_cpu(policy->cpu))
+	if (cpu_cluster(policy->cpu) && is_min_possible_cluster_cpu(policy->cpu))
 		tunables->rtg_boost_freq = DEFAULT_SILVER_RTG_BOOST_FREQ;
-	else if (is_max_possible_cluster_cpu(policy->cpu))
+	else if (cpu_cluster(policy->cpu) && is_max_possible_cluster_cpu(policy->cpu))
 		tunables->rtg_boost_freq = DEFAULT_PRIME_RTG_BOOST_FREQ;
 	else
 		tunables->rtg_boost_freq = DEFAULT_GOLD_RTG_BOOST_FREQ;
@@ -1620,6 +1617,13 @@ static struct cpufreq_governor walt_gov = {
 	.limits			= waltgov_limits,
 	.owner			= THIS_MODULE,
 };
+
+#ifdef CONFIG_CPU_FREQ_DEFAULT_GOV_WALT
+struct cpufreq_governor *cpufreq_default_governor(void)
+{
+	return &walt_gov;
+}
+#endif
 
 int __init waltgov_register(void)
 {

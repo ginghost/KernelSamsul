@@ -1250,8 +1250,12 @@ void walt_cfs_enqueue_task(struct rq *rq, struct task_struct *p)
 {
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 	struct walt_task_struct *wts = task_wts(p);
-	int mvp_prio = walt_get_mvp_task_prio(p);
+	int mvp_prio;
 
+	if (unlikely(walt_disabled))
+		return;
+
+	mvp_prio = walt_get_mvp_task_prio(p);
 	if (mvp_prio == WALT_NOT_MVP)
 		return;
 
@@ -1280,6 +1284,9 @@ void walt_cfs_enqueue_task(struct rq *rq, struct task_struct *p)
 void walt_cfs_dequeue_task(struct rq *rq, struct task_struct *p)
 {
 	struct walt_task_struct *wts = task_wts(p);
+
+	if (unlikely(walt_disabled))
+		return;
 
 	if (!list_empty(&wts->mvp_list) && wts->mvp_list.next)
 		walt_cfs_deactivate_mvp_task(rq, p);

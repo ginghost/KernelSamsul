@@ -4282,8 +4282,12 @@ void update_cpu_capacity_helper(int cpu)
  */
 static void android_rvh_update_cpu_capacity(void *unused, int cpu, unsigned long *capacity)
 {
-	unsigned long rt_pressure = arch_scale_cpu_capacity(cpu) - *capacity;
+	unsigned long rt_pressure;
 
+	if (unlikely(walt_disabled))
+		return;
+
+	rt_pressure = arch_scale_cpu_capacity(cpu) - *capacity;
 	update_cpu_capacity_helper(cpu);
 	*capacity = max((int)(cpu_rq(cpu)->cpu_capacity_orig - rt_pressure), 0);
 }

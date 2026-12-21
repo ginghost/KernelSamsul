@@ -225,6 +225,9 @@ static inline void update_busy_hyst_end_time(int cpu, int enq,
 	bool hyst_trigger, coloc_trigger;
 	bool dequeue = (enq < 0);
 
+	if (unlikely(walt_disabled) || !cpu_cluster(cpu) || !cpu_array || !num_sched_clusters)
+		return;
+
 	if (is_max_possible_cluster_cpu(cpu) && is_obet
 			&& (cpumask_weight(&cpu_array[0][num_sched_clusters - 1]) > 1
 			|| !pipeline_in_progress()))
