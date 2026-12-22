@@ -4091,6 +4091,28 @@ static void walt_update_irqload(struct rq *rq)
 		wrq->high_irqload = false;
 }
 
+/*
+ * The per-rq trailblazer count is maintained incrementally from enqueue/
+ * dequeue and flag transitions. If any of those paths is missed, the count
+ * can stay positive with no trailblazer task queued, forcing the whole
+ * cluster to a full window of load (max frequency). Recompute it from the
+ * actual runqueue once per window rollover.
+ */
+static void walt_resync_trailblazer_count(struct rq *rq)
+{
+	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
+	struct task_struct *p;
+	int nr = 0;
+
+	lockdep_assert_held(&rq->__lock);
+	list_for_each_entry(p, &rq->cfs_tasks, se.group_node) {
+		if (walt_flag_test(p, WALT_TRAILBLAZER_BIT))
+			nr++;
+	}
+	if (wrq->walt_stats.nr_trailblazer_tasks != nr)
+		wrq->walt_stats.nr_trailblazer_tasks = nr;
+}
+
 /**
  * __walt_irq_work_locked() - common function to process work
  * @is_migration: if true, performing migration work, else rollover
@@ -4142,6 +4164,7 @@ static inline void __walt_irq_work_locked(bool is_migration, bool is_asym_migrat
 					walt_update_task_ravg(rq->curr, rq,
 							      TASK_UPDATE, wc, 0);
 					account_load_subtractions(rq);
+					walt_resync_trailblazer_count(rq);
 				}
 
 				/* update aggr_grp_load for all clusters, all cpus */
