@@ -383,6 +383,8 @@ void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
 
 	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats, task_load_delta,
 				      pred_demand_delta);
+	wts->accounted_demand_scaled = updated_demand_scaled;
+	wts->accounted_pred_demand_scaled = updated_pred_demand_scaled;
 }
 
 static void rollover_cpu_window(struct rq *rq, bool full_window);
@@ -2845,6 +2847,8 @@ static inline void __sched_fork_init(struct task_struct *p)
 	wts->lst_state_counter	= 0;
 	wts->pipeline_activity_cnt = 0;
 	atomic_set(&wts->event_windows, 0);
+	wts->accounted_demand_scaled = 0;
+	wts->accounted_pred_demand_scaled = 0;
 }
 
 static void init_new_task_load(struct task_struct *p)
@@ -2895,6 +2899,8 @@ static void init_new_task_load(struct task_struct *p)
 	wts->demand_scaled = init_load_windows_scaled;
 	wts->coloc_demand = init_load_windows;
 	wts->pred_demand_scaled = 0;
+	wts->accounted_demand_scaled = 0;
+	wts->accounted_pred_demand_scaled = 0;
 	for (i = 0; i < RAVG_HIST_SIZE; ++i)
 		wts->sum_history[i] = init_load_windows;
 	wts->misfit = false;
@@ -4693,6 +4699,8 @@ walt_inc_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 	struct walt_task_struct *wts = task_wts(p);
 
+	wts->accounted_demand_scaled = wts->demand_scaled;
+	wts->accounted_pred_demand_scaled = wts->pred_demand_scaled;
 	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats, wts->demand_scaled,
 					wts->pred_demand_scaled);
 }
@@ -4704,8 +4712,10 @@ walt_dec_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 	struct walt_task_struct *wts = task_wts(p);
 
 	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats,
-				      -(s64)wts->demand_scaled,
-				      -(s64)wts->pred_demand_scaled);
+				      -(s64)wts->accounted_demand_scaled,
+				      -(s64)wts->accounted_pred_demand_scaled);
+	wts->accounted_demand_scaled = 0;
+	wts->accounted_pred_demand_scaled = 0;
 }
 
 static void android_rvh_wake_up_new_task(void *unused, struct task_struct *new)
