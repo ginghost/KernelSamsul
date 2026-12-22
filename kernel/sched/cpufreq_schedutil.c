@@ -10,7 +10,6 @@
 
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
-#include "sched.h"
 #include "walt/walt.h"
 #include <linux/sched/cpufreq.h>
 #include <trace/events/power.h>
