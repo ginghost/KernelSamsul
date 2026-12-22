@@ -179,14 +179,14 @@ bool sm5714_fg_fuelalert_init(struct sm5714_fuelgauge_data *fuelgauge,
 #if !defined(CONFIG_SEC_FACTORY)
 static void sm5714_fg_read_time(struct sm5714_fuelgauge_data *fuelgauge)
 {
-	pr_info("%s: sm5714_fg_read_time\n", __func__);
+	pr_debug("%s: sm5714_fg_read_time\n", __func__);
 
 	return;
 }
 
 static void sm5714_fg_test_print(struct sm5714_fuelgauge_data *fuelgauge)
 {
-	pr_info("%s: sm5714_fg_test_print\n", __func__);
+	pr_debug("%s: sm5714_fg_test_print\n", __func__);
 
 	sm5714_fg_read_time(fuelgauge);
 }
@@ -284,10 +284,10 @@ static bool sm5714_fg_check_reg_init_need(struct sm5714_fuelgauge_data *fuelgaug
 	ret = sm5714_read_word(fuelgauge->i2c, SM5714_FG_REG_SYSTEM_STATUS);
 
 	if ((ret & INIT_CHECK_MASK) == DISABLE_RE_INIT) {
-		pr_info("%s: SM5714_REG_FG_SYSTEM_STATUS : 0x%x , return FALSE NO init need\n", __func__, ret);
+		pr_debug("%s: SM5714_REG_FG_SYSTEM_STATUS : 0x%x , return FALSE NO init need\n", __func__, ret);
 		return 0;
 	} else {
-		pr_info("%s: SM5714_REG_FG_SYSTEM_STATUS : 0x%x , return TRUE init need!!!!\n", __func__, ret);
+		pr_debug("%s: SM5714_REG_FG_SYSTEM_STATUS : 0x%x , return TRUE init need!!!!\n", __func__, ret);
 		return 1;
 	}
 }
@@ -510,7 +510,7 @@ static void sm5714_vbatocv_check(struct sm5714_fuelgauge_data *fuelgauge)
 			fuelgauge->info.iocv_error_count = 0;
 		} else {
 			/* mode change to mix RS manual mode */
-			pr_info("%s: mode change to mix RS manual mode\n", __func__);
+			pr_debug("%s: mode change to mix RS manual mode\n", __func__);
 			/* RS manual value write */
 			sm5714_fg_write_sram(fuelgauge, SM5714_FG_ADDR_SRAM_RS_MAX, fuelgauge->info.rs_value[0]+5);
 		}
@@ -531,7 +531,7 @@ static void sm5714_vbatocv_check(struct sm5714_fuelgauge_data *fuelgauge)
 					sm5714_fg_write_sram(fuelgauge, SM5714_FG_ADDR_SRAM_RS_MAX, (fuelgauge->info.rs_value[0]<<1)+5);
 				}
 			} else {
-				pr_info("%s: mode change to mix RS auto mode\n", __func__);
+				pr_debug("%s: mode change to mix RS auto mode\n", __func__);
 				sm5714_fg_write_sram(fuelgauge, SM5714_FG_ADDR_SRAM_RS_MAX, 0x3800);
 			}
 		} else { /* voltage mode with 3.25V, VEMPTY_MODE_HW mode */
@@ -549,7 +549,7 @@ static void sm5714_vbatocv_check(struct sm5714_fuelgauge_data *fuelgauge)
 					sm5714_fg_write_sram(fuelgauge, SM5714_FG_ADDR_SRAM_RS_MAX, (fuelgauge->info.rs_value[0]<<1)+5);
 				}
 			} else {
-				pr_info("%s: mode change to mix RS auto mode\n", __func__);
+				pr_debug("%s: mode change to mix RS auto mode\n", __func__);
 				sm5714_fg_write_sram(fuelgauge, SM5714_FG_ADDR_SRAM_RS_MAX, 0x3800);
 			}
 		}
@@ -1221,11 +1221,11 @@ unsigned int sm5714_get_soc(struct sm5714_fuelgauge_data *fuelgauge)
 	if (fuelgauge->info.volt_alert_flag && (fuelgauge->info.temperature < -100)) {
 		pr_info("%s: volt_alert_flag is TRUE!!!! SOC make force ZERO!!!!\n", __func__);
 		fuelgauge->info.batt_soc = 0;
-		pr_info("%s: batt_soc = %d, soc = %d, ret = 0x%x\n", __func__, fuelgauge->info.batt_soc, soc, ret);
+		pr_debug("%s: batt_soc = %d, soc = %d, ret = 0x%x\n", __func__, fuelgauge->info.batt_soc, soc, ret);
 		return 0;
 	} else {
 		fuelgauge->info.batt_soc = soc;
-		pr_info("%s: batt_soc = %d, soc = %d, ret = 0x%x\n", __func__, fuelgauge->info.batt_soc, soc, ret);
+		pr_debug("%s: batt_soc = %d, soc = %d, ret = 0x%x\n", __func__, fuelgauge->info.batt_soc, soc, ret);
 	}
 
 	return soc;
@@ -1597,7 +1597,7 @@ static void sm5714_fg_get_scaled_capacity(
 		0 : ((val->intval - fuelgauge->pdata->capacity_min) * 1000 /
 		(fuelgauge->capacity_max - fuelgauge->pdata->capacity_min));
 
-	pr_info("%s: scaled capacity (%d.%d)\n",
+	pr_debug("%s: scaled capacity (%d.%d)\n",
 		__func__, val->intval/10, val->intval%10);
 }
 
@@ -1767,7 +1767,7 @@ static int sm5714_fg_get_property(struct power_supply *psy,
 	union power_supply_propval value;
 */
 
-	pr_info("%s: psp = 0x%x\n", __func__, psp);
+	pr_debug("%s: psp = 0x%x\n", __func__, psp);
 	switch (psp) {
 	/* Cell voltage (VCELL, mV) */
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
@@ -1941,7 +1941,7 @@ static int sm5714_fg_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
 		val->intval =
 			fuelgauge->battery_data->Capacity * fuelgauge->raw_capacity;
-		pr_info("%s: charge_counter = %d \n", __func__, val->intval);
+		pr_debug("%s: charge_counter = %d \n", __func__, val->intval);
 		break;
 #if defined(CONFIG_BATTERY_AGE_FORECAST)
 	case POWER_SUPPLY_PROP_CAPACITY_LEVEL:

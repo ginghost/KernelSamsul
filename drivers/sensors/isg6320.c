@@ -564,14 +564,14 @@ static int isg6320_get_raw_data(struct isg6320_data *data, bool log_print)
 	mutex_unlock(&data->lock);
 
 	if (log_print || (data->debug_cnt >= GRIP_LOG_TIME)) {
-		pr_info("[GRIP_%d] CapMain: %d%02d, cdc: %d, baseline:%d, diff:%d, "
+		pr_debug_ratelimited("[GRIP_%d] CapMain: %d%02d, cdc: %d, baseline:%d, diff:%d, "
 				"skip_data:%d\n",
 				data->ic_num, (data->fine_coarse & 0xFF),
 				((data->fine_coarse >> 8) & 0x3F), data->cdc, data->base,
 				data->diff, data->skip_data);
 #ifdef CONFIG_USE_MULTI_CHANNEL
 		if (data->multi_use) {
-			pr_info("[GRIP_%d] [B] CapMain: %d%02d, cdc: %d, baseline:%d, diff:%d, "
+			pr_debug_ratelimited("[GRIP_%d] [B] CapMain: %d%02d, cdc: %d, baseline:%d, diff:%d, "
 					"skip_data:%d\n",
 					data->ic_num, (data->mul_ch->fine_coarse_b & 0xFF),
 					((data->mul_ch->fine_coarse_b >> 8) & 0x3F), data->mul_ch->cdc_b,

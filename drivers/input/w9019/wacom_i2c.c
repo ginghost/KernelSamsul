@@ -1356,11 +1356,12 @@ static int wacom_event_handler(struct wacom_i2c *wac_i2c)
 		return ret;
 	}
 
-	if (!wac_i2c->screen_on && wac_i2c->survey_mode) {
-		input_info(true, &wac_i2c->client->dev,
-			   "%s: lcd off & survey mode on\n", __func__);
-		wacom_i2c_aop_handler(wac_i2c, buff);
-	} else  {
+	if (!wac_i2c->screen_on) {
+		if (wac_i2c->survey_mode)
+			wacom_i2c_aop_handler(wac_i2c, buff);
+		else
+			return ret;	/* layar mati: jangan report koordinat */
+	} else {
 		wacom_i2c_coord_handler(wac_i2c, buff);
 		debug = false;
 	}

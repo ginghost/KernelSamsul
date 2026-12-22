@@ -442,7 +442,7 @@ void sec_bat_set_current_event(struct sec_battery_info *battery,
 	battery->current_event &= ~current_event_mask;
 	battery->current_event |= current_event_val;
 
-	pr_info("%s: current event before(0x%x), after(0x%x)\n",
+	pr_debug("%s: current event before(0x%x), after(0x%x)\n",
 		__func__, temp, battery->current_event);
 
 	mutex_unlock(&battery->current_eventlock);
@@ -2770,7 +2770,7 @@ static unsigned int sec_bat_get_polling_time(struct sec_battery_info *battery)
 		if (!battery->wc_enable) {
 			battery->polling_time = battery->pdata->polling_time[
 					SEC_BATTERY_POLLING_TIME_CHARGING];
-			pr_info("%s: wc_enable is false, polling time is 30sec\n", __func__);
+			pr_info_ratelimited("%s: wc_enable is false, polling time is 30sec\n", __func__);
 		}
 
 		battery->polling_short = false;
@@ -2823,10 +2823,24 @@ static unsigned int sec_bat_get_polling_time(struct sec_battery_info *battery)
 	if (battery->polling_short)
 		return battery->pdata->polling_time[
 			SEC_BATTERY_POLLING_TIME_BASIC];
-	/* set polling time to 46s to reduce current noise on wc */
-	else if (battery->cable_type == SEC_BATTERY_CABLE_WIRELESS &&
-			battery->status == POWER_SUPPLY_STATUS_CHARGING)
+
+	/*
+	 * Tanpa charger tidak ada alasan memakai interval BASIC (0.5s).
+	 * Deteksi kabel sudah ditangani IRQ vbus/cable, jadi poll lambat
+	 * saja. Ini juga mencegah status FULL/CHARGING yang basi
+	 * mempertahankan polling cepat setelah kabel dicabut.
+	 */
+	if (is_nocharge_type(battery->cable_type)) {
+		battery->polling_short = false;
+		if (battery->polling_in_sleep)
+			battery->polling_time =
+				battery->pdata->polling_time[
+					SEC_BATTERY_POLLING_TIME_SLEEP];
+	} else if (battery->cable_type == SEC_BATTERY_CABLE_WIRELESS &&
+			battery->status == POWER_SUPPLY_STATUS_CHARGING) {
+		/* set polling time to 46s to reduce current noise on wc */
 		battery->polling_time = 46;
+	}
 
 	return battery->polling_time;
 }
@@ -3800,7 +3814,7 @@ skip_current_monitor:
 	psy_do_property(battery->pdata->charger_name, get,
 		POWER_SUPPLY_EXT_PROP_MONITOR_WORK, val);
 
-	pr_info("%s: Status(%s), mode(%s), Health(%s), Cable(%s, %s, %d, %d), rp(%d), level(%d%%), lcd(%d), slate_mode(%d), store_mode(%d)"
+	pr_debug("%s: Status(%s), mode(%s), Health(%s), Cable(%s, %s, %d, %d), rp(%d), level(%d%%), lcd(%d), slate_mode(%d), store_mode(%d)"
 #if defined(CONFIG_AFC_CHARGER_MODE)
 		", HV(%s, %d), sleep_mode(%d)"
 #endif
