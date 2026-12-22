@@ -3506,6 +3506,25 @@ int update_rt_rq_load_avg(u64 now, int cpu, struct rt_rq *rt_rq, int running)
 	return ret;
 }
 
+int update_dl_rq_load_avg(u64 now, int cpu, struct rq *rq, int running)
+{
+	return ___update_load_avg(now, cpu, &rq->avg_dl, running, running, NULL, NULL);
+}
+
+int update_irq_load_avg(struct rq *rq, u64 running)
+{
+	int ret = 0;
+	int cpu = cpu_of(rq);
+
+	running = cap_scale(running, arch_scale_freq_capacity(NULL, cpu));
+	running = cap_scale(running, arch_scale_cpu_capacity(NULL, cpu));
+
+	ret = ___update_load_avg(rq->clock - running, cpu, &rq->avg_irq, 0, 0, NULL, NULL);
+	ret += ___update_load_avg(rq->clock, cpu, &rq->avg_irq, 1, 1, NULL, NULL);
+
+	return ret;
+}
+
 /*
  * Optional action to be done while updating the load average
  */

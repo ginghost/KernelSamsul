@@ -1911,6 +1911,19 @@ unsigned int cpufreq_driver_fast_switch(struct cpufreq_policy *policy,
 }
 EXPORT_SYMBOL_GPL(cpufreq_driver_fast_switch);
 
+void cpufreq_driver_adjust_perf(unsigned int cpu, unsigned long min_perf,
+				unsigned long target_perf, unsigned long capacity)
+{
+	struct cpufreq_policy *policy = cpufreq_cpu_get_raw(cpu);
+
+	if (!policy || !policy->fast_switch_enabled ||
+	    !cpufreq_driver->adjust_perf)
+		return;
+
+	cpufreq_driver->adjust_perf(cpu, min_perf, target_perf, capacity);
+}
+EXPORT_SYMBOL_GPL(cpufreq_driver_adjust_perf);
+
 /* Must set freqs->new to intermediate frequency */
 static int __target_intermediate(struct cpufreq_policy *policy,
 				 struct cpufreq_freqs *freqs, int index)

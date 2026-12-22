@@ -815,6 +815,8 @@ struct rq {
 	struct cfs_rq cfs;
 	struct rt_rq rt;
 	struct dl_rq dl;
+	struct sched_avg avg_dl;
+	struct sched_avg avg_irq;
 
 #ifdef CONFIG_FAIR_GROUP_SCHED
 	/* list of leaf cfs_rq on this cpu: */
@@ -2042,6 +2044,28 @@ static inline unsigned long cpu_bw_dl(struct rq *rq)
 	return (rq->dl.running_bw * SCHED_CAPACITY_SCALE) >> BW_SHIFT;
 }
 
+static inline unsigned long cpu_util_dl(struct rq *rq)
+{
+	return READ_ONCE(rq->avg_dl.util_avg);
+}
+
+static inline unsigned long cpu_util_irq(struct rq *rq)
+{
+	return rq->avg_irq.util_avg;
+}
+
+static inline unsigned long scale_irq_capacity(unsigned long util,
+					      unsigned long irq, unsigned long max)
+{
+	util *= (max - irq);
+	util /= max;
+
+	return util;
+}
+
+extern int update_irq_load_avg(struct rq *rq, u64 running);
+extern int update_dl_rq_load_avg(u64 now, int cpu, struct rq *rq, int running);
+
 #endif /* CONFIG_SMP */
 
 static inline void sched_rt_avg_update(struct rq *rq, u64 rt_delta)
@@ -2411,11 +2435,6 @@ static inline void waltgov_run_callback(struct rq *rq, unsigned int flags)
 static inline void cpufreq_update_util(struct rq *rq, unsigned int flags)
 {
 	struct update_util_data *data;
-
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-	if (likely(!walt_disabled))
-		return;
-#endif
 
 	data = rcu_dereference_sched(*per_cpu_ptr(&cpufreq_update_util_data,
 					cpu_of(rq)));

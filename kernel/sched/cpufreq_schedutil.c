@@ -11,12 +11,26 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
 #include "sched.h"
+#include "walt/walt.h"
 #include <linux/sched/cpufreq.h>
 #include <trace/events/power.h>
 #include <linux/sched/sysctl.h>
 #include <linux/cpufreq.h>
 
 #define IOWAIT_BOOST_MIN	(SCHED_CAPACITY_SCALE / 8)
+
+#ifndef arch_scale_freq_invariant
+#define arch_scale_freq_invariant()	(false)
+#endif
+
+static inline bool sugov_uclamp_rq_is_capped(struct rq *rq)
+{
+	unsigned long cpu_util_max = uclamp_rq_get(rq, UCLAMP_MAX);
+	unsigned long rq_util = cpu_util(rq->cpu);
+
+	return uclamp_is_used() && rq->uclamp_flags != UCLAMP_FLAG_IDLE &&
+		rq_util > cpu_util_max;
+}
 
 struct sugov_tunables {
 	struct gov_attr_set	attr_set;
@@ -70,7 +84,7 @@ struct sugov_cpu {
 	unsigned int		iowait_boost;
 	u64			last_update;
 
-	struct sched_walt_cpu_load	walt_load;
+	struct walt_cpu_load	walt_load;
 
 	unsigned long util;
 	unsigned int flags;
@@ -271,23 +285,65 @@ static unsigned int get_next_freq(struct sugov_policy *sg_policy,
 	return l_freq;
 }
 
+enum cpu_util_type {
+	ENERGY_UTIL,
+	FREQUENCY_UTIL,
+};
+
+static unsigned long walt_effective_cpu_util(int cpu, unsigned long util_cfs,
+					    enum cpu_util_type type,
+					    struct task_struct *p)
+{
+	unsigned long dl_util, util, irq, max;
+	struct rq *rq = cpu_rq(cpu);
+
+	max = arch_scale_cpu_capacity(cpu);
+
+	if (!uclamp_is_used() && type == FREQUENCY_UTIL && sched_rt_runnable(rq))
+		return max;
+
+	irq = cpu_util_irq(rq);
+	if (unlikely(irq >= max))
+		return max;
+
+	util = util_cfs + cpu_util_rt(rq);
+	if (type == FREQUENCY_UTIL)
+		util = uclamp_rq_util_with(rq, util, p);
+
+	dl_util = cpu_util_dl(rq);
+
+	if (util + dl_util >= max)
+		return max;
+
+	if (type == ENERGY_UTIL)
+		util += dl_util;
+
+	util = scale_irq_capacity(util, irq, max);
+	util += irq;
+
+	if (type == FREQUENCY_UTIL)
+		util += cpu_bw_dl(rq);
+
+	return min(max, util);
+}
+
 static unsigned long sugov_get_util(struct sugov_cpu *sg_cpu)
 {
-	unsigned long max = arch_scale_cpu_capacity(NULL, sg_cpu->cpu);
+	struct rq *rq = cpu_rq(sg_cpu->cpu);
+	unsigned long max = arch_scale_cpu_capacity(sg_cpu->cpu);
 	unsigned long util;
+	unsigned int reason = 0;
 
 	sg_cpu->max = max;
-	sg_cpu->bw_dl = 0;
+	sg_cpu->bw_dl = cpu_bw_dl(rq);
 
-#ifdef CONFIG_SCHED_WALT
-	util = cpu_util_freq_walt(sg_cpu->cpu, &sg_cpu->walt_load);
-	return util;
-#else
-	util = cpu_util(sg_cpu->cpu) + cpu_util_rt(sg_cpu->cpu);
-	if (util > max)
-		util = max;
-	return util;
-#endif
+	/* tetap isi walt_load untuk tunable CAF (hispeed/pl/avg_cap) */
+	(void)cpu_util_freq_walt(sg_cpu->cpu, &sg_cpu->walt_load, &reason);
+
+	util = cpu_util(sg_cpu->cpu);
+	util = (util > cpu_util_rt(rq)) ? (util - cpu_util_rt(rq)) : 0;
+
+	return walt_effective_cpu_util(sg_cpu->cpu, util, FREQUENCY_UTIL, NULL);
 }
 
 static bool sugov_iowait_reset(struct sugov_cpu *sg_cpu, u64 time,

@@ -5468,7 +5468,7 @@ static void set_normal_br_values(struct samsung_display_driver_data *vdd)
 	}
 
 	if (IS_ERR_OR_NULL(table->cd)) {
-		LCD_ERR("No candela_map_table.. \n");
+		pr_debug("No candela_map_table.. \n");
 		return;
 	}
 
@@ -5617,7 +5617,7 @@ static void set_hmt_br_values(struct samsung_display_driver_data *vdd)
 	table = &vdd->br_info.candela_map_table[HMT][vdd->panel_revision];
 
 	if (IS_ERR_OR_NULL(table->cd)) {
-		LCD_ERR("No candela_map_table..\n");
+		pr_debug("No candela_map_table..\n");
 		return;
 	}
 
@@ -6077,9 +6077,9 @@ int ss_brightness_dcs(struct samsung_display_driver_data *vdd, int level, int ba
 				if(!locked)
 					mutex_unlock(&vdd->exclusive_tx.ex_tx_lock);
 			} else {
-				LCD_INFO("tx bl cmd +\n");
+				pr_debug("tx bl cmd +\n");
 				ss_send_cmd(vdd, TX_BRIGHT_CTRL);
-				LCD_INFO("tx bl cmd -\n");
+				pr_debug("tx bl cmd -\n");
 			}
 
 			/* copr sum after changing brightness to calculate brightness avg. */
