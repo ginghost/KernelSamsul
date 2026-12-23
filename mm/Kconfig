@@ -899,6 +899,9 @@ config MAX_DIRTY_THRESH_PAGES
 
 # source "mm/sec_mm/Kconfig"
 
+config ARCH_HAS_NONLEAF_PMD_YOUNG
+	bool
+
 # multi-gen LRU {
 config LRU_GEN
 	bool "Multi-Gen LRU"
