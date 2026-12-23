@@ -496,7 +496,7 @@ static void sm5714_vbatocv_check(struct sm5714_fuelgauge_data *fuelgauge)
 			fuelgauge->info.iocv_error_count++;
 		}
 
-		pr_info("%s: sm5714 FG iocv_error_count (%d)\n", __func__, fuelgauge->info.iocv_error_count);
+		pr_debug("%s: sm5714 FG iocv_error_count (%d)\n", __func__, fuelgauge->info.iocv_error_count);
 
 		if (fuelgauge->info.iocv_error_count > 3) /* prevent to overflow */
 			fuelgauge->info.iocv_error_count = 4;

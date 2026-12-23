@@ -1085,8 +1085,13 @@ int sec_bat_set_charge(void * data, int chg_mode)
 	val.intval = chg_mode;
 	psy_do_property(battery->pdata->charger_name, set,
 		POWER_SUPPLY_PROP_CHARGING_ENABLED, val);
-	psy_do_property(battery->pdata->fuelgauge_name, set,
-		POWER_SUPPLY_PROP_CHARGING_ENABLED, val);
+	/*
+	 * sm5714-fuelgauge tidak mengimplementasikan CHARGING_ENABLED
+	 * (charger sudah menangani di atas). Hindari error -22 berulang.
+	 */
+	if (strcmp(battery->pdata->fuelgauge_name, "sm5714-fuelgauge"))
+		psy_do_property(battery->pdata->fuelgauge_name, set,
+			POWER_SUPPLY_PROP_CHARGING_ENABLED, val);
 
 #if defined(CONFIG_DUAL_BATTERY)
 	/* disable main/sub supplement mode */
@@ -3562,7 +3567,13 @@ static void sec_bat_calculate_safety_time(struct sec_battery_info *battery)
 #endif
 
 #if IS_ENABLED(CONFIG_DIRECT_CHARGING)
-	psy_do_property(battery->pdata->charger_name, get, POWER_SUPPLY_EXT_PROP_DIRECT_DONE, value);
+	/*
+	 * sm5714-charger tidak mendukung ext prop ini; -EINVAL berarti
+	 * "tidak tersedia", bukan error.
+	 */
+	if (psy_do_property(battery->pdata->charger_name, get,
+			    POWER_SUPPLY_EXT_PROP_DIRECT_DONE, value) < 0)
+		value.intval = 0;
 	direct_chg_done = value.intval;
 	if (is_pd_apdo_wire_type(battery->cable_type) && !battery->chg_limit &&
 		(battery->pd_list.now_isApdo || direct_chg_done))
