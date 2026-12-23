@@ -640,10 +640,17 @@ static inline void __ss_logger_level_text_event_log(char *buffer, size_t count)
 
 			pos += 2;
 
+			/* jangan percaya 'items' dari payload: batasi dengan sisa buffer */
+			if (unlikely(pos >= count || items > count - pos)) {
+				pr_debug("%s: invalid list items=%zu pos=%zu count=%zu\n",
+						__func__, items, pos, count);
+				items = (pos < count) ? (count - pos) : 0;
+			}
+
 			logger.func_hook_logger("[", 1);
 			for (i = 0; i < items; i++) {
-				if (unlikely(pos > count)) {
-					pr_warn("out-of-bound error %zu / %zu",
+				if (unlikely(pos >= count)) {
+					pr_debug("out-of-bound error %zu / %zu",
 							pos, count);
 					break;
 				}
@@ -651,6 +658,8 @@ static inline void __ss_logger_level_text_event_log(char *buffer, size_t count)
 				type = buffer[pos++];
 
 				pos = parse_buffer(buffer, type, pos);
+				if (unlikely(pos > count))
+					pos = count;
 				if (i < items -1)
 					logger.func_hook_logger(",", 1);
 			}
