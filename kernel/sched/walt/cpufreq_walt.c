@@ -1491,11 +1491,11 @@ static int waltgov_init(struct cpufreq_policy *policy)
 	gov_attr_set_init(&tunables->attr_set, &wg_policy->tunables_hook);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	/*
-	 * Predicted-load (PL) notification is the intra-window fast path
-	 * that raises freq on enqueue/wakeup (do_pl_notif). Upstream CAF
-	 * enables it by default on non-min-capacity clusters; without it
-	 * waltgov_update_freq() drops every PL callback and freq can only
-	 * react at window rollover, which starves short interactive bursts.
+	 * Predicted-load (PL) on by default on non-min-capacity
+	 * clusters, matching upstream CAF. PL raises util to the
+	 * pred-demand sum; with placement spreading properly the
+	 * per-CPU pred sum no longer saturates from thread packing.
+	 * Userspace may disable it via sysfs (tunables->pl).
 	 */
 	if (cpu_cluster(policy->cpu) && is_min_possible_cluster_cpu(policy->cpu))
 		tunables->pl = false;

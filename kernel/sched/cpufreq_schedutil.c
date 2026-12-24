@@ -18,10 +18,6 @@
 
 #define IOWAIT_BOOST_MIN	(SCHED_CAPACITY_SCALE / 8)
 
-#ifndef arch_scale_freq_invariant
-#define arch_scale_freq_invariant()	(false)
-#endif
-
 static inline bool sugov_uclamp_rq_is_capped(struct rq *rq)
 {
 	unsigned long cpu_util_max = uclamp_rq_get(rq, UCLAMP_MAX);
@@ -1081,7 +1077,7 @@ static int sugov_init(struct cpufreq_policy *policy)
 	tunables->down_rate_limit_us = sugov_default_rate_limit_us(policy);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
-	/* PL fast path on by default except on min-capacity cluster. */
+	/* PL on by default except on min-capacity cluster (CAF default). */
 	tunables->pl = !(cpu_cluster(policy->cpu) &&
 			 is_min_possible_cluster_cpu(policy->cpu));
 

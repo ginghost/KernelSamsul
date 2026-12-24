@@ -388,8 +388,6 @@ static int notrace ramoops_pstore_write(struct pstore_record *record)
 	if (record->type == PSTORE_TYPE_CONSOLE) {
 		if (!cxt->cprz)
 			return -ENOMEM;
-		if (saved_command_line && strstr(saved_command_line, "androidboot.boot_recovery=1"))
-			return 0;
 		persistent_ram_write(cxt->cprz, record->buf, record->size);
 		return 0;
 	} else if (record->type == PSTORE_TYPE_FTRACE) {
@@ -728,14 +726,10 @@ static int ramoops_parse_dt(struct platform_device *pdev,
 	return 0;
 }
 
-extern char *saved_command_line;
-
 void notrace ramoops_console_write_buf(const char *buf, size_t size)
 {
 	struct ramoops_context *cxt = &oops_cxt;
 
-	if (saved_command_line && strstr(saved_command_line, "recovery"))
-		return;
 	persistent_ram_write(cxt->cprz, buf, size);
 }
 

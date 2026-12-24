@@ -1958,6 +1958,21 @@ unsigned long arch_scale_max_freq_capacity(struct sched_domain *sd, int cpu)
 }
 #endif
 
+/*
+ * When the arch provides freq capacity scaling, utilization is
+ * freq-invariant and governors must map util against cpuinfo.max_freq
+ * directly. Without this, schedutil falls back to scaling from
+ * policy->cur and ramps geometrically instead of jumping to the
+ * target frequency (waltgov already maps from max freq).
+ */
+#ifdef arch_scale_max_freq_capacity
+#ifndef arch_scale_freq_invariant
+#define arch_scale_freq_invariant()	(true)
+#endif
+#else
+#define arch_scale_freq_invariant()	(false)
+#endif
+
 #ifndef arch_scale_cpu_capacity
 static __always_inline
 unsigned long arch_scale_cpu_capacity(struct sched_domain *sd, int cpu)
