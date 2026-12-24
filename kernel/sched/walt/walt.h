@@ -673,6 +673,7 @@ DECLARE_PER_CPU(u64, rt_task_arrival_time);
 #define CPUFREQ_REASON_PARTIAL_HALT_CAP_BIT	BIT(19)
 #define CPUFREQ_REASON_UCLAMP_BIT		BIT(20)
 #define CPUFREQ_REASON_NWD_BIT			BIT(21)
+#define CPUFREQ_REASON_PER_TASK_BOOST_BIT	BIT(22)
 
 extern bool cpus_halted_by_client(struct cpumask *cpus, enum pause_client client);
 extern u64 walt_sched_clock(void);

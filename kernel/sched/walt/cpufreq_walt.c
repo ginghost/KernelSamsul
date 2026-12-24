@@ -590,6 +590,23 @@ static void waltgov_walt_adjust(struct waltgov_cpu *wg_cpu, unsigned long cpu_ut
 	if (employ_ed_boost)
 		wg_cpu->reasons |= CPUFREQ_REASON_EARLY_DET_BIT;
 
+	/*
+	 * Per-task boost: task yang di-boost via sched_set_boost() atau
+	 * sysctl_sched_per_task_boost harus segera naikkan frekuensi.
+	 * WALT window-based load tracking bisa lambat menangkap burst
+	 * interaktif, per-task boost adalah trigger langsung.
+	 */
+	{
+		struct task_struct *curr = cpu_rq(wg_cpu->cpu)->curr;
+		int curr_boost = per_task_boost(curr);
+
+		if (curr_boost > 0) {
+			*util = *max;
+			wg_cpu->reasons |= CPUFREQ_REASON_PER_TASK_BOOST_BIT;
+			wg_cpu->wg_policy->driving_cpu = wg_cpu->cpu;
+		}
+	}
+
 	*util = uclamp_rq_util_with(cpu_rq(wg_cpu->cpu), *util, NULL);
 	*util = max(min_util, *util);
 }

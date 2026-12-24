@@ -339,11 +339,32 @@ static unsigned long sugov_get_util(struct sugov_cpu *sg_cpu)
 	if (likely(!walt_disabled)) {
 		util = walt_cpu_util_freq(sg_cpu->cpu);
 		util = (util > cpu_util_rt(rq)) ? (util - cpu_util_rt(rq)) : 0;
+
+		/*
+		 * Per-task boost: task yang di-boost via sched_set_boost() atau
+		 * sysctl_sched_per_task_boost harus segera naikkan frekuensi.
+		 */
+		{
+			struct task_struct *curr = rq->curr;
+			int curr_boost = per_task_boost(curr);
+
+			if (curr_boost > 0)
+				util = max;
+		}
+
 		return walt_effective_cpu_util(sg_cpu->cpu, util, FREQUENCY_UTIL, NULL);
 	}
 #endif
 	util = cpu_util(sg_cpu->cpu);
 	util = (util > cpu_util_rt(rq)) ? (util - cpu_util_rt(rq)) : 0;
+
+	{
+		struct task_struct *curr = rq->curr;
+		int curr_boost = per_task_boost(curr);
+
+		if (curr_boost > 0)
+			util = max;
+	}
 
 	return walt_effective_cpu_util(sg_cpu->cpu, util, FREQUENCY_UTIL, NULL);
 }

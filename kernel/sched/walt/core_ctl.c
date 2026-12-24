@@ -1052,10 +1052,24 @@ static void update_running_avg(u64 window_start, u32 wakeup_ctr_sum)
 static unsigned int apply_task_need(const struct cluster_data *cluster)
 {
 	int new_need;
+	int cpu;
 
 	/* resume all cores if there are enough tasks */
 	if (cluster->nrrun >= cluster->task_thres)
 		return cluster->num_cpus;
+
+	/*
+	 * Jika ada task yang di-boost (per_task_boost > 0) di salah satu
+	 * CPU dalam cluster, jangan mematikan core. Semua core harus tetap
+	 * aktif agar tugas interaktif (canvas rotation, game browser) mendapat
+	 * response frekuensi segera tanpa menunggu window WALT rollover.
+	 */
+	for_each_cpu(cpu, &cluster->cpu_mask) {
+		struct task_struct *curr = cpu_rq(cpu)->curr;
+
+		if (curr && per_task_boost(curr) > 0)
+			return cluster->num_cpus;
+	}
 
 	new_need = cluster->nr_busy;
 
