@@ -337,7 +337,15 @@ static unsigned long sugov_get_util(struct sugov_cpu *sg_cpu)
 
 #ifdef CONFIG_SCHED_WALT
 	if (likely(!walt_disabled)) {
-		util = walt_cpu_util_freq(sg_cpu->cpu);
+		unsigned int reason = 0;
+
+		/*
+		 * Populate sg_cpu->walt_load (nl/pl/rtgb_active/ws):
+		 * sugov_walt_adjust() needs these WALT signals. The
+		 * NULL-walt_load wrapper walt_cpu_util_freq() drops them.
+		 */
+		util = cpu_util_freq_walt(sg_cpu->cpu, &sg_cpu->walt_load,
+					  &reason);
 		util = (util > cpu_util_rt(rq)) ? (util - cpu_util_rt(rq)) : 0;
 
 		/*
@@ -527,7 +535,31 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 	max = sg_cpu->max;
 	sg_cpu->flags = flags;
 
+	if (sg_policy->max != max) {
+		unsigned long hs_util, boost_util;
+
+		sg_policy->max = max;
+		hs_util = target_util(sg_policy,
+				      sg_policy->tunables->hispeed_freq);
+		sg_policy->hispeed_util = hs_util;
+
+		boost_util = target_util(sg_policy,
+					 sg_policy->tunables->rtg_boost_freq);
+		sg_policy->rtg_boost_util = boost_util;
+	}
+
 	util = sugov_iowait_apply(sg_cpu, time, util, max);
+
+#ifdef CONFIG_SCHED_WALT
+	if (likely(!walt_disabled)) {
+		sugov_calc_avg_cap(sg_policy, sg_cpu->walt_load.ws,
+				   sg_policy->policy->cur);
+		sugov_walt_adjust(sg_cpu, &util, &max);
+#ifdef CONFIG_UCLAMP_TASK
+		util = uclamp_rq_util_with(cpu_rq(sg_cpu->cpu), util, NULL);
+#endif
+	}
+#endif
 
 	next_f = get_next_freq(sg_policy, util, max);
 
@@ -562,6 +594,18 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
 		j_sg_cpu->util = sugov_iowait_apply(j_sg_cpu, time,
 						   j_sg_cpu->util, max_cap);
 
+#ifdef CONFIG_SCHED_WALT
+		if (likely(!walt_disabled)) {
+			sugov_walt_adjust(j_sg_cpu, &j_sg_cpu->util,
+					  &max_cap);
+#ifdef CONFIG_UCLAMP_TASK
+			j_sg_cpu->util = uclamp_rq_util_with(cpu_rq(j),
+								     j_sg_cpu->util,
+								     NULL);
+#endif
+		}
+#endif
+
 		util = max(j_sg_cpu->util, util);
 	}
 
@@ -583,6 +627,25 @@ sugov_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 	sg_cpu->last_update = time;
 
 	ignore_dl_rate_limit(sg_cpu, sg_policy);
+
+	if (sg_policy->max != sg_cpu->max) {
+		unsigned long hs_util, boost_util;
+
+		sg_policy->max = sg_cpu->max;
+		hs_util = target_util(sg_policy,
+				      sg_policy->tunables->hispeed_freq);
+		sg_policy->hispeed_util = hs_util;
+
+		boost_util = target_util(sg_policy,
+					 sg_policy->tunables->rtg_boost_freq);
+		sg_policy->rtg_boost_util = boost_util;
+	}
+
+#ifdef CONFIG_SCHED_WALT
+	if (likely(!walt_disabled))
+		sugov_calc_avg_cap(sg_policy, sg_cpu->walt_load.ws,
+				   sg_policy->policy->cur);
+#endif
 
 	if (sugov_should_update_freq(sg_policy, time) &&
 	    !(flags & SCHED_CPUFREQ_CONTINUE)) {
@@ -1018,6 +1081,9 @@ static int sugov_init(struct cpufreq_policy *policy)
 	tunables->down_rate_limit_us = sugov_default_rate_limit_us(policy);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
+	/* PL fast path on by default except on min-capacity cluster. */
+	tunables->pl = !(cpu_cluster(policy->cpu) &&
+			 is_min_possible_cluster_cpu(policy->cpu));
 
 	switch (policy->cpu) {
 	default:

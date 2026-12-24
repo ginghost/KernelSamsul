@@ -2647,6 +2647,7 @@ extern void walt_is_cpu_allowed(struct task_struct *p, int cpu, bool *allowed);
 extern void walt_init_tg(struct task_group *tg);
 extern void walt_init_topapp_tg(struct task_group *tg);
 extern void walt_init_foreground_tg(struct task_group *tg);
+extern void walt_update_tg_pointer(struct cgroup_subsys_state *css);
 extern void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
 					  u16 updated_demand_scaled,
 					  u16 updated_pred_demand_scaled);
@@ -2702,6 +2703,7 @@ static inline void walt_is_cpu_allowed(struct task_struct *p, int cpu, bool *all
 static inline void walt_init_tg(struct task_group *tg) { }
 static inline void walt_init_topapp_tg(struct task_group *tg) { }
 static inline void walt_init_foreground_tg(struct task_group *tg) { }
+static inline void walt_update_tg_pointer(struct cgroup_subsys_state *css) { }
 static inline void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
 						 u16 updated_demand_scaled,
 						 u16 updated_pred_demand_scaled) { }

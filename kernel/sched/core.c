@@ -7673,7 +7673,14 @@ static int cpu_cgroup_css_online(struct cgroup_subsys_state *css)
 
 	if (parent) {
 		sched_online_group(tg, parent);
-		walt_init_tg(tg);
+		/*
+		 * Name-based init: top-app/foreground must get colocate
+		 * and per-boost-type settings from walt_init_topapp_tg() /
+		 * walt_init_foreground_tg(), not the generic values.
+		 * Generic init here left top-app with colocate=false, so
+		 * the RTG was never formed for foreground tasks.
+		 */
+		walt_update_tg_pointer(css);
 	}
 	return 0;
 }

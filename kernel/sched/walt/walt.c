@@ -3632,21 +3632,34 @@ static inline bool uclamp_task_colocated(struct task_struct *p)
 {
 	struct cgroup_subsys_state *css;
 	struct task_group *tg;
-	bool colocate;
+	bool colocate = false;
 	struct walt_task_group *wtg;
 
 	rcu_read_lock();
 	css = task_css(p, cpu_cgrp_id);
-	if (!css) {
-		rcu_read_unlock();
-		return false;
+	if (css) {
+		tg = container_of(css, struct task_group, css);
+		wtg = tg;
+		colocate = wtg->colocate;
 	}
-	tg = container_of(css, struct task_group, css);
-	wtg = tg;
-	colocate = wtg->colocate;
 	rcu_read_unlock();
 
-	return colocate;
+	if (colocate)
+		return true;
+
+	/*
+	 * Latency-sensitive uclamp tasks are colocated as well. This
+	 * mirrors the 5.4 add_new_task_to_grp() check
+	 * (!schedtune_task_colocated && !uclamp_latency_sensitive):
+	 * with CONFIG_SCHED_TUNE=n the tg colocate flag alone is not
+	 * set by userspace, so uclamp is the only colocation signal
+	 * for foreground tasks on this ROM.
+	 */
+#if defined(CONFIG_UCLAMP_TASK)
+	return uclamp_latency_sensitive(p);
+#else
+	return false;
+#endif
 }
 #else
 static inline bool uclamp_task_colocated(struct task_struct *p)
@@ -3775,7 +3788,7 @@ static int create_default_coloc_group(void)
 	return 0;
 }
 
-static void walt_update_tg_pointer(struct cgroup_subsys_state *css)
+void walt_update_tg_pointer(struct cgroup_subsys_state *css)
 {
 	if (!strcmp(css->cgroup->kn->name, "top-app"))
 		walt_init_topapp_tg(css_tg(css));
