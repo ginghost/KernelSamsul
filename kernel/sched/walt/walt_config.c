@@ -254,6 +254,15 @@ void walt_config(void)
 		int j;
 
 		soc_sched_lib_name_capacity = 2;
+		/*
+		 * Enable uclamp-triggered freq updates: when the rq uclamp
+		 * limits change on enqueue/dequeue, waltgov is notified
+		 * intra-window instead of waiting for a window rollover.
+		 * Without this, foreground uclamp boosts (topapp/foreground
+		 * groups set by Android) have no effect on freq until the
+		 * next rollover.
+		 */
+		debugfs_walt_features |= WALT_FEAT_UCLAMP_FREQ_BIT;
 		soc_feat_unset(SOC_ENABLE_CONSERVATIVE_BOOST_TOPAPP_BIT);
 		soc_feat_unset(SOC_ENABLE_CONSERVATIVE_BOOST_FG_BIT);
 		soc_feat_unset(SOC_ENABLE_THERMAL_HALT_LOW_FREQ_BIT);
