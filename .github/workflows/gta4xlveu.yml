@@ -408,14 +408,14 @@ jobs:
           cd ..
 
           mkdir -p dist
-          mv boot-new.img dist/boot-new.img
-          echo "✓ Repacked boot-new.img"
+          mv boot-new.img dist/boot.img
+          echo "✓ Repacked boot.img"
 
       - name: Upload Repacked boot.img
         uses: actions/upload-artifact@v7
         with:
-          name: boot-new-img
-          path: dist/boot-new.img
+          name: boot-img
+          path: dist/boot.img
           archive: false
 
       - name: Upload Flashable ZIP
