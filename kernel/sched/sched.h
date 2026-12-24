@@ -2481,7 +2481,7 @@ unsigned long uclamp_util_with(struct rq *rq, unsigned long util,
 			       struct task_struct *p)
 {
 	unsigned long min_util = 0;
-	unsigned long max_util = uclamp_none(UCLAMP_MAX);
+	unsigned long max_util = SCHED_CAPACITY_SCALE;
 
 	if (!static_branch_likely(&sched_uclamp_used))
 		return util;
