@@ -1077,9 +1077,12 @@ static int sugov_init(struct cpufreq_policy *policy)
 	tunables->down_rate_limit_us = sugov_default_rate_limit_us(policy);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
-	/* PL on by default except on min-capacity cluster (CAF default). */
-	tunables->pl = !(cpu_cluster(policy->cpu) &&
-			 is_min_possible_cluster_cpu(policy->cpu));
+	/*
+	 * PL off by default in sugov: both the 5.4 charlie port and the
+	 * oneui/android16 base never set tunables->pl in sugov_init
+	 * (kzalloc 0). Only waltgov defaults PL on for non-min clusters.
+	 */
+	tunables->pl = false;
 
 	switch (policy->cpu) {
 	default:

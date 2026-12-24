@@ -263,6 +263,12 @@ void walt_config(void)
 		 * next rollover.
 		 */
 		debugfs_walt_features |= WALT_FEAT_UCLAMP_FREQ_BIT;
+		/*
+		 * Generic block sets coloc busy-hyst mask to 112
+		 * (cpus 4-6, a tri-cluster donor mask). ATOLL big
+		 * cluster is cpus 6-7, so use 192 (bits 6,7).
+		 */
+		sysctl_sched_coloc_busy_hyst_enable_cpus = 192;
 		soc_feat_unset(SOC_ENABLE_CONSERVATIVE_BOOST_TOPAPP_BIT);
 		soc_feat_unset(SOC_ENABLE_CONSERVATIVE_BOOST_FG_BIT);
 		soc_feat_unset(SOC_ENABLE_THERMAL_HALT_LOW_FREQ_BIT);
