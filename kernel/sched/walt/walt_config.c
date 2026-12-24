@@ -251,11 +251,15 @@ void walt_config(void)
 		soc_feat_unset(SOC_ENABLE_THERMAL_HALT_LOW_FREQ_BIT);
 
 	} else if (!strcmp(name, "ATOLL") || !strcmp(name, "ATOLL-AB")) {
+		int j;
+
 		soc_sched_lib_name_capacity = 2;
 		soc_feat_unset(SOC_ENABLE_CONSERVATIVE_BOOST_TOPAPP_BIT);
 		soc_feat_unset(SOC_ENABLE_CONSERVATIVE_BOOST_FG_BIT);
 		soc_feat_unset(SOC_ENABLE_THERMAL_HALT_LOW_FREQ_BIT);
-		soc_feat_set(SOC_ENABLE_BOOST_TO_NEXT_CLUSTER_BIT);
-		sysctl_sched_asymcap_boost = 1;
+		for (j = 0; j < MAX_CLUSTERS; j++) {
+			sysctl_sched_idle_enough_clust[j] = 0;
+			sysctl_sched_cluster_util_thres_pct_clust[j] = 0;
+		}
 	}
 }
