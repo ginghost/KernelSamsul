@@ -156,6 +156,7 @@ extern void sched_update_cpu_freq_min_max(const cpumask_t *cpus, u32 fmin, u32 f
 extern bool should_boost_bus_dcvs(void);
 extern cpumask_t walt_get_halted_cpus(void);
 
+extern unsigned long walt_cpu_util_freq(int cpu);
 #else
 static inline void sched_walt_oscillate(unsigned int busy_cpu) { }
 static inline int sched_lpm_disallowed_time(int cpu, u64 *timeout) { return INT_MAX; }

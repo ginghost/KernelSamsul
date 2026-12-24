@@ -335,6 +335,13 @@ static unsigned long sugov_get_util(struct sugov_cpu *sg_cpu)
 	sg_cpu->max = max;
 	sg_cpu->bw_dl = cpu_bw_dl(rq);
 
+#ifdef CONFIG_SCHED_WALT
+	if (likely(!walt_disabled)) {
+		util = walt_cpu_util_freq(sg_cpu->cpu);
+		util = (util > cpu_util_rt(rq)) ? (util - cpu_util_rt(rq)) : 0;
+		return walt_effective_cpu_util(sg_cpu->cpu, util, FREQUENCY_UTIL, NULL);
+	}
+#endif
 	util = cpu_util(sg_cpu->cpu);
 	util = (util > cpu_util_rt(rq)) ? (util - cpu_util_rt(rq)) : 0;
 

@@ -742,6 +742,16 @@ __cpu_util_freq_walt(int cpu, struct walt_cpu_load *walt_load, unsigned int *rea
 	return (util >= capacity) ? capacity : util;
 }
 
+unsigned long walt_cpu_util_freq(int cpu)
+{
+	unsigned int reason = 0;
+
+	if (unlikely(walt_disabled))
+		return 0;
+
+	return __cpu_util_freq_walt(cpu, NULL, &reason, false);
+}
+
 #define PIPELINE_SYNC_VAL(first, second, x)       \
 	(max(first, mult_frac(second, x, 100)))
 

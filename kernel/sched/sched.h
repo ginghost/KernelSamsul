@@ -2028,9 +2028,16 @@ static inline bool cpu_overutilized(int cpu)
 
 static inline unsigned long cpu_util_cum(int cpu)
 {
-	u64 util = cpu_rq(cpu)->cfs.avg.util_avg;
+	u64 util;
 	unsigned long capacity = capacity_orig_of(cpu);
 
+#if IS_ENABLED(CONFIG_SCHED_WALT)
+	if (likely(!walt_disabled)) {
+		util = cpu_rq(cpu)->walt_stats.cumulative_runnable_avg_scaled;
+		return (util >= capacity) ? capacity : util;
+	}
+#endif
+	util = cpu_rq(cpu)->cfs.avg.util_avg;
 	return (util >= capacity) ? capacity : util;
 }
 
