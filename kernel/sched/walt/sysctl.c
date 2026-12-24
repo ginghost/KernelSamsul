@@ -61,7 +61,15 @@ unsigned int sysctl_sched_util_busy_hyst_enable_cpus;
 unsigned int sysctl_sched_util_busy_hyst_cpu[WALT_NR_CPUS];
 unsigned int sysctl_sched_util_busy_hyst_cpu_util[WALT_NR_CPUS];
 unsigned int sysctl_sched_boost;
-unsigned int sysctl_sched_walt_cpu_high_irqload;
+/*
+ * Threshold (ns) above which a CPU is considered to have high IRQ
+ * load and is skipped during placement/load balancing. Must be
+ * initialized: with the default 0, sched_cpu_high_irqload() is
+ * always true for every CPU, which rejects all CPUs in
+ * walt_find_best_target() (wakeup placement falls back to prev_cpu
+ * forever) and disables newidle balancing entirely.
+ */
+unsigned int sysctl_sched_walt_cpu_high_irqload = (10 * NSEC_PER_MSEC);
 unsigned int sysctl_sched_wake_up_idle[2];
 unsigned int sysctl_input_boost_ms;
 unsigned int sysctl_input_boost_freq[WALT_NR_CPUS];

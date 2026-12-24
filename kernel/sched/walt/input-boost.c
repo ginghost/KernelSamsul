@@ -113,8 +113,18 @@ static void do_input_boost_rem(struct work_struct *work)
 	update_policy_online();
 
 	if (sched_boost_active) {
-		ret = sched_set_boost(0);
-		if (!ret)
+		/*
+		 * Release only the boost taken by input-boost (negative
+		 * type = disable that boost type). sched_set_boost(0)
+		 * disables *all* boosts, wiping the boot-time FULL
+		 * throttle baseline from walt_boost_init() and leaving
+		 * placement energy-first (little cluster) between inputs.
+		 */
+		if (sysctl_sched_boost_on_input > 0)
+			ret = sched_set_boost(-sysctl_sched_boost_on_input);
+		else
+			ret = sched_set_boost(0);
+		if (ret)
 			pr_err("input-boost: sched boost disable failed\n");
 		sched_boost_active = false;
 	}
@@ -127,7 +137,11 @@ static void do_input_boost(struct work_struct *work)
 
 	cancel_delayed_work_sync(&input_boost_rem);
 	if (sched_boost_active) {
-		sched_set_boost(0);
+		/* Release only our own boost; see do_input_boost_rem(). */
+		if (sysctl_sched_boost_on_input > 0)
+			sched_set_boost(-sysctl_sched_boost_on_input);
+		else
+			sched_set_boost(0);
 		sched_boost_active = false;
 	}
 
