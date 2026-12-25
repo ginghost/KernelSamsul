@@ -4175,7 +4175,8 @@ static void walt_resync_cumulative_sums(struct rq *rq)
 	}
 
 	if (rq->curr && rq->curr != rq->idle &&
-	    rq->curr->sched_class == &dl_sched_class) {
+	    (rq->curr->sched_class == &dl_sched_class ||
+	     rq->curr->sched_class == &stop_sched_class)) {
 		struct walt_task_struct *wts = task_wts(rq->curr);
 
 		demand_sum += wts->accounted_demand_scaled;

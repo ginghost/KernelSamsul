@@ -1078,11 +1078,16 @@ static int sugov_init(struct cpufreq_policy *policy)
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
 	/*
-	 * PL off by default in sugov: both the 5.4 charlie port and the
-	 * oneui/android16 base never set tunables->pl in sugov_init
-	 * (kzalloc 0). Only waltgov defaults PL on for non-min clusters.
+	 * PL on by default except on min-capacity cluster, matching
+	 * the 6.6 delta sugov_init default. (5.4 charlie/oneui left
+	 * it kzalloc-0, but the 6.6 way wins; on-device manual toggle
+	 * test showed no idle freq pinning after the pred-sum resync
+	 * fix.) Userspace may still override via sysfs (tunables->pl).
 	 */
-	tunables->pl = false;
+	if (cpu_cluster(policy->cpu) && is_min_possible_cluster_cpu(policy->cpu))
+		tunables->pl = false;
+	else
+		tunables->pl = true;
 
 	switch (policy->cpu) {
 	default:
