@@ -2573,7 +2573,7 @@ update_task_rq_cpu_cycles(struct task_struct *p, struct rq *rq, int event,
 			time_delta = wallclock - wts->mark_start;
 
 		if ((s64)time_delta < 0) {
-			printk_deferred("WALT-BUG pid=%u CPU%d wallclock=%llu(0x%llx) < mark_start=%llu(0x%llx) event=%d irqtime=%llu",
+			pr_err_ratelimited("WALT-BUG pid=%u CPU%d wallclock=%llu(0x%llx) < mark_start=%llu(0x%llx) event=%d irqtime=%llu",
 					 p->pid, rq->cpu, wallclock, wallclock,
 					 wts->mark_start, wts->mark_start, event, irqtime);
 			WALT_PANIC((s64)time_delta < 0);
@@ -2849,7 +2849,17 @@ static void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int even
 				&wrq->grp_time, wrq, wts, atomic64_read(&walt_irq_work_lastq_ws));
 
 done:
-	wts->mark_start = wallclock;
+	/*
+	 * Never move mark_start backwards: rq clocks sampled on
+	 * different CPUs across a migration can skew by a few us,
+	 * which otherwise makes the next update_task_rq_cpu_cycles()
+	 * see a negative (wrapped u64) time_delta for the same task
+	 * over and over (irq threads bouncing CPUs spammed this).
+	 * Keeping the larger mark_start loses at most that skew of
+	 * accounted runtime, bounded by the resynced window sums.
+	 */
+	if (wallclock > wts->mark_start)
+		wts->mark_start = wallclock;
 	if (wts->mark_start > (wts->window_start + sched_ravg_window))
 		WALT_BUG(WALT_BUG_WALT, p,
 			"CPU%d: %s task %s(%d)'s ms=%llu is ahead of ws=%llu by more than 1 window on rq=%d event=%d",
