@@ -10,7 +10,6 @@
 # Normal rules (sorted alphabetically)
 #
 .*
-.DS_Store
 *.a
 *.bz2
 *.c.[012]*.*
@@ -144,3 +143,4 @@ alldiff.txt
 /ravelinmod66/
 /wake/
 
+**/.DS_Store
