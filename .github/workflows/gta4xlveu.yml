@@ -1,4 +1,4 @@
-name: S6L GFxSGC DTB
+name: S6L AOSP DTB
 
 on:
   workflow_dispatch:
