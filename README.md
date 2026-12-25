@@ -1,6 +1,9 @@
 # Legion Kernel for Atoll (SM7125) platform
 
 > [!NOTE]
+> This is my random experimental clone repo based on AlfCraft07's kernel [AlfCraft07](https://github.com/AlfCraft07)
+
+> [!NOTE]
 > I'm not the original author of this nor did I make the BPF backports (until July 2026). This kernel's maintainer was [Simon1511](https://github.com/Simon1511) previously, and later [frostg-012](https://github.com/frostg-012) under the name Valeryn, I just added defconfig entries in order to make it compatible with the Tab S6 Lite 2022. Workflows were taken from [the LineageOS KernelSU Next kernel](https://github.com/IamKavy47/gta4xlve_kernel_ksun) by [IamKavy47](https://github.com/IamKavy47)
 
 > [!NOTE]

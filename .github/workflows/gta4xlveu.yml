@@ -113,7 +113,7 @@ jobs:
           echo "=========================================="
       - name: Setup AnyKernel3
         run: |
-          git clone --depth=1 https://github.com/AlfCraft07/AnyKernel3.git ~/AnyKernel3
+          git clone --depth=1 https://github.com/ginghost/AnyKernel3.git ~/AnyKernel3
           cd ~/AnyKernel3
           cat > anykernel.sh << 'EOF'
           #!/sbin/sh
@@ -139,10 +139,10 @@ jobs:
 
           ## AnyKernel boot install
           # begin attributes
-          block=/dev/block/bootdevice/by-name/boot;
-          is_slot_device=0;
-          ramdisk_compression=auto;
-          patch_vbmeta_flag=auto;
+          BLOCK=/dev/block/bootdevice/by-name/boot;
+          IS_SLOT_DEVICE=0;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
 
           # boot header version 2 for this device
           boot_img_hdr_ver=2
