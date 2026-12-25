@@ -375,11 +375,34 @@ void fixup_walt_sched_stats_common(struct rq *rq, struct task_struct *p,
 				   u16 updated_pred_demand_scaled)
 {
 	struct walt_task_struct *wts = task_wts(p);
-	s64 task_load_delta = (s64)updated_demand_scaled -
-			      wts->demand_scaled;
-	s64 pred_demand_delta = (s64)updated_pred_demand_scaled -
-				wts->pred_demand_scaled;
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
+	s64 task_load_delta, pred_demand_delta;
+
+	/*
+	 * Only adjust this rq's cumulative sums when the task's
+	 * accounted contribution is actually included in them:
+	 * prev_on_rq==1 (WALT enqueue bridge ran) on this cpu.
+	 * Mid-migration (after the dequeue bridge zeroed accounted_*,
+	 * prev_on_rq==2) applying (updated - old demand) here would
+	 * subtract the same contribution a second time from the
+	 * source rq (or from the dest rq before its inc), which is
+	 * exactly the cra/pds underflow spam in dmesg. The dest
+	 * enqueue inc adds the fresh demand_scaled values, so skip
+	 * the cumulative adjust entirely in that window and leave
+	 * accounted_* untouched.
+	 *
+	 * When counted, compute deltas against accounted_* (what is
+	 * really in the sum), not demand_scaled/pred_demand_scaled;
+	 * that keeps the sum consistent even if a prior inc/dec was
+	 * missed by a bridge path.
+	 */
+	if (wts->prev_on_rq != 1 || wts->prev_on_rq_cpu != cpu_of(rq))
+		return;
+
+	task_load_delta = (s64)updated_demand_scaled -
+			  wts->accounted_demand_scaled;
+	pred_demand_delta = (s64)updated_pred_demand_scaled -
+			    wts->accounted_pred_demand_scaled;
 
 	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats, task_load_delta,
 				      pred_demand_delta);
@@ -2554,15 +2577,21 @@ update_task_rq_cpu_cycles(struct task_struct *p, struct rq *rq, int event,
 					 p->pid, rq->cpu, wallclock, wallclock,
 					 wts->mark_start, wts->mark_start, event, irqtime);
 			WALT_PANIC((s64)time_delta < 0);
+			/*
+			 * Microsecond clock skew between rq clocks
+			 * across a migration: time_delta as u64 would
+			 * wrap to ~2^64 and poison task_exec_scale via
+			 * the divide below. Keep the previous scale.
+			 */
+		} else if ((s64)time_delta > 0) {
+			wrq->task_exec_scale = DIV64_U64_ROUNDUP(cycles_delta *
+					arch_scale_cpu_capacity(cpu),
+					time_delta *
+						wrq->cluster->max_possible_freq);
+
+			trace_sched_get_task_cpu_cycles(cpu, event,
+					cycles_delta, time_delta, p);
 		}
-
-		wrq->task_exec_scale = DIV64_U64_ROUNDUP(cycles_delta *
-				arch_scale_cpu_capacity(cpu),
-				time_delta *
-					wrq->cluster->max_possible_freq);
-
-		trace_sched_get_task_cpu_cycles(cpu, event,
-				cycles_delta, time_delta, p);
 	}
 
 	wts->cpu_cycles = cur_cycles;
@@ -4811,9 +4840,18 @@ walt_dec_cumulative_runnable_avg(struct rq *rq, struct task_struct *p)
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 	struct walt_task_struct *wts = task_wts(p);
 
-	fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats,
-				      -(s64)wts->accounted_demand_scaled,
-				      -(s64)wts->accounted_pred_demand_scaled);
+	/*
+	 * Subtract only from the rq sum that actually counted this
+	 * task (prev_on_rq_cpu set by the enqueue bridge). A dec on a
+	 * different rq (migration ordering) would underflow that rq;
+	 * the counted rq's sum is corrected by the rollover resync.
+	 * accounted_* is zeroed either way: the next enqueue inc
+	 * re-adds the current demand_scaled values.
+	 */
+	if (wts->prev_on_rq_cpu == cpu_of(rq))
+		fixup_cumulative_runnable_avg(rq, p, &wrq->walt_stats,
+					      -(s64)wts->accounted_demand_scaled,
+					      -(s64)wts->accounted_pred_demand_scaled);
 	wts->accounted_demand_scaled = 0;
 	wts->accounted_pred_demand_scaled = 0;
 }
