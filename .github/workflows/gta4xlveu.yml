@@ -87,28 +87,37 @@ jobs:
       # -----------------------------------------------------------------------
       # CACHING: Saves time by not re-downloading Clang every run
       # -----------------------------------------------------------------------
-      - name: Cache AOSP Clang
-        id: cache-clang
-        uses: actions/cache@v4
-        with:
-          path: ~/toolchains/aosp-clang
-          key: ${{ runner.os }}-aosp-clang-r383902-v1
-
-      - name: Setup AOSP Clang (r383902, sparse checkout)
-        if: steps.cache-clang.outputs.cache-hit != 'true'
+      - name: Setup AOSP Clang (sparse checkout, auto-detect)
         run: |
           mkdir -p ~/toolchains
-          echo "Cloning AOSP Clang r383902 (sparse)..."
+          echo "Cloning AOSP clang prebuilts (partial)..."
           git clone --depth=1 --filter=blob:none --no-checkout \
             https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 \
             ~/toolchains/aosp-clang
           cd ~/toolchains/aosp-clang
-          git sparse-checkout init --cone
-          git sparse-checkout set clang-r383902
-          git checkout
-          ls -d clang-*
-          test -x clang-r383902/bin/clang
-          ./clang-r383902/bin/clang --version | head -n 2
+          echo "Root entries on HEAD:"
+          git ls-tree --name-only HEAD
+          TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r383902' | head -n 1)
+          if [ -z "$TARGET" ]; then
+            TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r[0-9]+[a-z0-9]*$' | sort -V | tail -n 1)
+          fi
+          if [ -n "$TARGET" ]; then
+            echo "Selecting toolchain directory: $TARGET"
+            git sparse-checkout init --cone
+            git sparse-checkout set "$TARGET"
+            git checkout
+            ln -sfn "$TARGET" current
+          elif git ls-tree --name-only HEAD | grep -qx 'bin'; then
+            echo "Toolchain files are at repo root, checking out everything"
+            git checkout
+            ln -sfn . current
+          else
+            echo "ERROR: no clang-r* directory or root bin/ found on HEAD"
+            exit 1
+          fi
+          ls -la
+          test -x current/bin/clang
+          ./current/bin/clang --version | head -n 2
       # -----------------------------------------------------------------------
       # DEPENDENCIES: Standard build tools required by kernel.mk
       # -----------------------------------------------------------------------
@@ -261,14 +270,14 @@ jobs:
           # export ARCH=arm64
           # export SUBARCH=arm64
           export LD=ld.lld
-          export KBUILD_COMPILER_STRING=$(~/toolchains/aosp-clang/clang-r383902/bin/clang --version | head -n 1 | perl -pe 's/\(http.*?\)//gs' | sed -e 's/  */ /g' -e 's/[[:space:]]*$//')
+          export KBUILD_COMPILER_STRING=$(~/toolchains/aosp-clang/current/bin/clang --version | head -n 1 | perl -pe 's/\(http.*?\)//gs' | sed -e 's/  */ /g' -e 's/[[:space:]]*$//')
           make clean && make mrproper
           # 1. Setup Environment Variables (mimicking BoardConfig.mk)
           # Clang-only build: AOSP clang r383902 (11.0.2, same
           # prebuilt family as stock holi) compiles all kernel
           # objects; system GNU binutils only provides the
           # aarch64-linux-gnu- prefix tools and host compiler.
-          export PATH=~/toolchains/aosp-clang/clang-r383902/bin:$PATH
+          export PATH=~/toolchains/aosp-clang/current/bin:$PATH
           export ARCH=arm64
           export SUBARCH=arm64
           export CC="ccache clang"
