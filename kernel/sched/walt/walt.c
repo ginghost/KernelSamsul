@@ -2824,6 +2824,22 @@ static void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int even
 
 	walt_lockdep_assert_rq(rq, p);
 
+	/*
+	 * Clamp skewed wallclock at the source: after a migration the
+	 * destination rq's clock can read a few us behind the
+	 * mark_start stamped on the source cpu. Every downstream
+	 * (wallclock - mark_start) is unsigned; without this clamp
+	 * those deltas wrap to ~2^64 in update_task_demand() and
+	 * update_cpu_busy_time() for this event and corrupt the
+	 * window's busy/demand sums until rollover. Treating the
+	 * event as happening at mark_start accounts zero delta —
+	 * at most a few us of runtime lost, bounded by the window.
+	 * (update_busy_bitmap() already did this locally; do it
+	 * for all consumers here.)
+	 */
+	if (wts->mark_start && wallclock < wts->mark_start)
+		wallclock = wts->mark_start;
+
 	old_window_start = update_window_start(rq, wallclock, event);
 	old_lrb_pipeline_task_state = walt_flag_test(p, WALT_LRB_PIPELINE_BIT);
 	old_lrb_pipeline_cpu_state = wrq->lrb_pipeline_start_time;
