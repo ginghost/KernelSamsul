@@ -1491,16 +1491,15 @@ static int waltgov_init(struct cpufreq_policy *policy)
 	gov_attr_set_init(&tunables->attr_set, &wg_policy->tunables_hook);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	/*
-	 * Predicted-load (PL) on by default on non-min-capacity
-	 * clusters, matching upstream CAF. PL raises util to the
-	 * pred-demand sum; with placement spreading properly the
-	 * per-CPU pred sum no longer saturates from thread packing.
-	 * Userspace may disable it via sysfs (tunables->pl).
+	 * Predicted-load (PL) disabled by default on all clusters.
+	 * Empirical result on this port: with PL on, freq stays
+	 * pinned at max even after load stops (pred-demand sum does
+	 * not decay back to idle levels within seconds), while with
+	 * PL off freq scales normally. Keep PL off until the pred
+	 * accounting is fixed and verified by an idle-decay test.
+	 * Userspace may still enable it via sysfs (tunables->pl).
 	 */
-	if (cpu_cluster(policy->cpu) && is_min_possible_cluster_cpu(policy->cpu))
-		tunables->pl = false;
-	else
-		tunables->pl = true;
+	tunables->pl = false;
 
 	/* CAF default rate limits (were zero-initialized by kzalloc). */
 	tunables->up_rate_limit_us = 500;

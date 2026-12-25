@@ -4136,6 +4136,58 @@ static void walt_resync_trailblazer_count(struct rq *rq)
 		wrq->walt_stats.nr_trailblazer_tasks = nr;
 }
 
+/*
+ * The per-rq cumulative demand/pred sums are maintained
+ * incrementally via the accounted_* fields on enqueue/dequeue/
+ * fixup. A missed dec path (e.g. cgroup throttle dequeues bypass
+ * the core dequeue wrapper, so walt_dec_cumulative_runnable_avg()
+ * never runs for them) leaks the task's accounted contribution
+ * permanently: pred_demands_sum_scaled then stays orders of
+ * magnitude above capacity at idle and pins freq at max whenever
+ * PL is enabled. Recompute both sums from the accounted fields
+ * of actually-queued tasks once per window rollover, mirroring
+ * walt_resync_trailblazer_count() above.
+ */
+static void walt_resync_cumulative_sums(struct rq *rq)
+{
+	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
+	struct task_struct *p;
+	u64 demand_sum = 0, pred_sum = 0;
+	int prio;
+
+	lockdep_assert_held(&rq->__lock);
+
+	list_for_each_entry(p, &rq->cfs_tasks, se.group_node) {
+		struct walt_task_struct *wts = task_wts(p);
+
+		demand_sum += wts->accounted_demand_scaled;
+		pred_sum += wts->accounted_pred_demand_scaled;
+	}
+
+	for (prio = 0; prio < MAX_RT_PRIO; prio++) {
+		list_for_each_entry(p, &rq->rt.active.queue[prio],
+				    rt.run_list) {
+			struct walt_task_struct *wts = task_wts(p);
+
+			demand_sum += wts->accounted_demand_scaled;
+			pred_sum += wts->accounted_pred_demand_scaled;
+		}
+	}
+
+	if (rq->curr && rq->curr != rq->idle &&
+	    rq->curr->sched_class == &dl_sched_class) {
+		struct walt_task_struct *wts = task_wts(rq->curr);
+
+		demand_sum += wts->accounted_demand_scaled;
+		pred_sum += wts->accounted_pred_demand_scaled;
+	}
+
+	wrq->walt_stats.cumulative_runnable_avg_scaled = demand_sum;
+	wrq->walt_stats.pred_demands_sum_scaled = pred_sum;
+	rq->walt_stats.cumulative_runnable_avg_scaled = demand_sum;
+	rq->walt_stats.pred_demands_sum_scaled = pred_sum;
+}
+
 /**
  * __walt_irq_work_locked() - common function to process work
  * @is_migration: if true, performing migration work, else rollover
@@ -4188,6 +4240,7 @@ static inline void __walt_irq_work_locked(bool is_migration, bool is_asym_migrat
 							      TASK_UPDATE, wc, 0);
 					account_load_subtractions(rq);
 					walt_resync_trailblazer_count(rq);
+					walt_resync_cumulative_sums(rq);
 				}
 
 				/* update aggr_grp_load for all clusters, all cpus */
