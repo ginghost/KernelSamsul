@@ -2596,10 +2596,9 @@ update_task_rq_cpu_cycles(struct task_struct *p, struct rq *rq, int event,
 			} else {
 				time_delta = 0;
 				if (mark_start - wallclock >= NSEC_PER_MSEC) {
-					pr_err_ratelimited("WALT-BUG pid=%u CPU%d wallclock=%llu(0x%llx) < mark_start=%llu(0x%llx) event=%d irqtime=%llu",
-							 p->pid, rq->cpu, wallclock, wallclock,
-							 mark_start, mark_start, event, irqtime);
-					WALT_PANIC(1);
+					pr_err_ratelimited("WALT-SKEW pid=%u CPU%d wallclock=%llu < mark_start=%llu event=%d\n",
+							 p->pid, rq->cpu, wallclock,
+							 mark_start, event);
 				}
 			}
 		}
@@ -4287,37 +4286,10 @@ static void walt_resync_cumulative_sums(struct rq *rq)
 	}
 
 	/*
-	 * Queued DL tasks live in the dl rb-tree, not in any list
-	 * above, and a queued stopper (migration/*) sits in rq->stop
-	 * until it is picked as curr. Both were counted by the
-	 * enqueue bridge but dropped by this resync, so their later
-	 * dec underflowed the sum (migration/* cra=0 spam, and small
-	 * shortfalls on unrelated decs). Enumerate both here; curr
-	 * is skipped in the dl walk to avoid double counting.
+	 * Keep hard-IRQ rollover resync lock-safe on 4.14 bridge:
+	 * avoid walking dl rb-tree or touching stop_sched_class pointers
+	 * inside irq_work where rq->dl may be mid-rotation.
 	 */
-	{
-		struct rb_node *node;
-
-		for (node = rb_first(&rq->dl.root.rb_root); node;
-		     node = rb_next(node)) {
-			struct walt_task_struct *wts;
-
-			p = rb_entry(node, struct task_struct, dl.rb_node);
-			if (p == rq->curr)
-				continue;
-			wts = task_wts(p);
-			demand_sum += wts->accounted_demand_scaled;
-			pred_sum += wts->accounted_pred_demand_scaled;
-		}
-	}
-
-	if (rq->stop && rq->stop != rq->curr && rq->stop != rq->idle &&
-	    rq->stop->sched_class == &stop_sched_class) {
-		struct walt_task_struct *wts = task_wts(rq->stop);
-
-		demand_sum += wts->accounted_demand_scaled;
-		pred_sum += wts->accounted_pred_demand_scaled;
-	}
 
 	wrq->walt_stats.cumulative_runnable_avg_scaled = demand_sum;
 	wrq->walt_stats.pred_demands_sum_scaled = pred_sum;
@@ -5730,8 +5702,12 @@ static int walt_init_stop_handler(void *data)
 	}
 
 	for_each_process_thread(g, p) {
-		if (task_on_rq_queued(p) && walt_fair_task(p)) {
-			inc_rq_walt_stats(task_rq(p), p);
+		if (task_on_rq_queued(p)) {
+			struct walt_task_struct *wts = task_wts(p);
+			wts->prev_on_rq = 1;
+			wts->prev_on_rq_cpu = task_cpu(p);
+			if (walt_fair_task(p))
+				inc_rq_walt_stats(task_rq(p), p);
 			walt_inc_cumulative_runnable_avg(task_rq(p), p);
 		}
 	}

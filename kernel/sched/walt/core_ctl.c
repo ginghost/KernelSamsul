@@ -1064,12 +1064,16 @@ static unsigned int apply_task_need(const struct cluster_data *cluster)
 	 * aktif agar tugas interaktif (canvas rotation, game browser) mendapat
 	 * response frekuensi segera tanpa menunggu window WALT rollover.
 	 */
+	rcu_read_lock();
 	for_each_cpu(cpu, &cluster->cpu_mask) {
-		struct task_struct *curr = cpu_rq(cpu)->curr;
+		struct task_struct *curr = READ_ONCE(cpu_rq(cpu)->curr);
 
-		if (curr && per_task_boost(curr) > 0)
+		if (curr && pid_alive(curr) && per_task_boost(curr) > 0) {
+			rcu_read_unlock();
 			return cluster->num_cpus;
+		}
 	}
+	rcu_read_unlock();
 
 	new_need = cluster->nr_busy;
 
