@@ -22,37 +22,47 @@ jobs:
       # -----------------------------------------------------------------------
       # CACHING: Saves time by not re-downloading Clang every run
       # -----------------------------------------------------------------------
+      - name: Cache AOSP Clang
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains/aosp-clang
+          key: ${{ runner.os }}-aosp-clang-auto-v1
+
       - name: Setup AOSP Clang (sparse checkout, auto-detect)
         run: |
           mkdir -p ~/toolchains
-          echo "Cloning AOSP clang prebuilts (partial)..."
-          git clone --depth=1 --filter=blob:none --no-checkout \
-            https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 \
-            ~/toolchains/aosp-clang
-          cd ~/toolchains/aosp-clang
-          echo "Root entries on HEAD:"
-          git ls-tree --name-only HEAD
-          TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r383902' | head -n 1)
-          if [ -z "$TARGET" ]; then
-            TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r[0-9]+[a-z0-9]*$' | sort -V | tail -n 1)
-          fi
-          if [ -n "$TARGET" ]; then
-            echo "Selecting toolchain directory: $TARGET"
-            git sparse-checkout init --cone
-            git sparse-checkout set "$TARGET"
-            git checkout
-            ln -sfn "$TARGET" current
-          elif git ls-tree --name-only HEAD | grep -qx 'bin'; then
-            echo "Toolchain files are at repo root, checking out everything"
-            git checkout
-            ln -sfn . current
+          if [ ! -x ~/toolchains/aosp-clang/current/bin/clang ]; then
+            echo "Cloning AOSP clang prebuilts (partial)..."
+            git clone --depth=1 --filter=blob:none --no-checkout \
+              https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 \
+              ~/toolchains/aosp-clang
+            cd ~/toolchains/aosp-clang
+            echo "Root entries on HEAD:"
+            git ls-tree --name-only HEAD
+            TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r383902' | head -n 1)
+            if [ -z "$TARGET" ]; then
+              TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r[0-9]+[a-z0-9]*$' | sort -V | tail -n 1)
+            fi
+            if [ -n "$TARGET" ]; then
+              echo "Selecting toolchain directory: $TARGET"
+              git sparse-checkout init --cone
+              git sparse-checkout set "$TARGET"
+              git checkout
+              ln -sfn "$TARGET" current
+            elif git ls-tree --name-only HEAD | grep -qx 'bin'; then
+              echo "Toolchain files are at repo root, checking out everything"
+              git checkout
+              ln -sfn . current
+            else
+              echo "ERROR: no clang-r* directory or root bin/ found on HEAD"
+              exit 1
+            fi
           else
-            echo "ERROR: no clang-r* directory or root bin/ found on HEAD"
-            exit 1
+            echo "Using cached AOSP clang"
           fi
-          ls -la
-          test -x current/bin/clang
-          ./current/bin/clang --version | head -n 2
+          test -x ~/toolchains/aosp-clang/current/bin/clang
+          ~/toolchains/aosp-clang/current/bin/clang --version | head -n 2
       # -----------------------------------------------------------------------
       # DEPENDENCIES: Standard build tools required by kernel.mk
       # -----------------------------------------------------------------------
@@ -66,7 +76,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-kernel-ccache-aosp-clang-r383902-${{ github.ref_name }}-${{ hashFiles('arch/arm64/configs/vendor/samsung/gta4xlve.config', 'arch/arm64/configs/vendor/samsung/*defconfig') }}
+          key: ${{ runner.os }}-kernel-ccache-aosp-clang-auto-${{ github.ref_name }}-${{ hashFiles('arch/arm64/configs/vendor/samsung/gta4xlve.config', 'arch/arm64/configs/vendor/samsung/*defconfig') }}
           restore-keys: |
             ${{ runner.os }}-kernel-ccache-${{ github.ref_name }}-
             ${{ runner.os }}-kernel-ccache-
@@ -79,6 +89,7 @@ jobs:
           ccache --set-config=base_dir="$GITHUB_WORKSPACE"
           ccache --set-config=hash_dir=false
           ccache --set-config=sloppiness="file_macro,locale,time_macros,include_file_mtime,include_file_ctime"
+          ccache --set-config=compiler_check=content
 
           echo "CCACHE_DIR=$HOME/.cache/ccache" >> $GITHUB_ENV
 
