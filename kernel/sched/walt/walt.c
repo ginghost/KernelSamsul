@@ -4276,13 +4276,25 @@ static void walt_resync_cumulative_sums(struct rq *rq)
 		}
 	}
 
-	if (rq->curr && rq->curr != rq->idle &&
-	    (rq->curr->sched_class == &dl_sched_class ||
-	     rq->curr->sched_class == &stop_sched_class)) {
+	/*
+	 * Pada kernel 4.14, task aktif (rq->curr) kelas CFS maupun RT
+	 * dikeluarkan sementara dari list antrian saat di-pick.
+	 * Hitung kontribusi rq->curr jika belum terhitung di list di atas.
+	 */
+	if (rq->curr && rq->curr != rq->idle) {
 		struct walt_task_struct *wts = task_wts(rq->curr);
+		bool already_counted = false;
 
-		demand_sum += wts->accounted_demand_scaled;
-		pred_sum += wts->accounted_pred_demand_scaled;
+		if (rq->curr->sched_class == &fair_sched_class)
+			already_counted = !list_empty(&rq->curr->se.group_node);
+		else if (rq->curr->sched_class == &rt_sched_class)
+			already_counted = !list_empty(&rq->curr->rt.run_list);
+
+		if (!already_counted && wts->prev_on_rq == 1 &&
+		    wts->prev_on_rq_cpu == cpu_of(rq)) {
+			demand_sum += wts->accounted_demand_scaled;
+			pred_sum += wts->accounted_pred_demand_scaled;
+		}
 	}
 
 	/*
