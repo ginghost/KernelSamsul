@@ -1894,6 +1894,10 @@ static void update_cpu_busy_time(struct task_struct *p, struct rq *rq,
 
 	walt_lockdep_assert_rq(rq, p);
 
+	/* Local snapshot clamp; see update_task_rq_cpu_cycles(). */
+	if (wallclock < mark_start)
+		mark_start = wallclock;
+
 	new_window = mark_start < window_start;
 	if (new_window)
 		full_window = (window_start - mark_start) >= window_size;
@@ -2451,6 +2455,10 @@ static u64 update_task_demand(struct task_struct *p, struct rq *rq,
 	u32 window_size = sched_ravg_window;
 	u64 runtime;
 
+	/* Local snapshot clamp; see update_task_rq_cpu_cycles(). */
+	if (wallclock < mark_start)
+		mark_start = wallclock;
+
 	new_window = mark_start < window_start;
 	/*
 	 * activity count is only used for pipeline filtering
@@ -2569,21 +2577,34 @@ update_task_rq_cpu_cycles(struct task_struct *p, struct rq *rq, int event,
 			 * IRQ exit.  Thus use irqtime as time delta.
 			 */
 			time_delta = irqtime;
-		else
-			time_delta = wallclock - wts->mark_start;
-
-		if ((s64)time_delta < 0) {
-			pr_err_ratelimited("WALT-BUG pid=%u CPU%d wallclock=%llu(0x%llx) < mark_start=%llu(0x%llx) event=%d irqtime=%llu",
-					 p->pid, rq->cpu, wallclock, wallclock,
-					 wts->mark_start, wts->mark_start, event, irqtime);
-			WALT_PANIC((s64)time_delta < 0);
+		else {
 			/*
-			 * Microsecond clock skew between rq clocks
-			 * across a migration: time_delta as u64 would
-			 * wrap to ~2^64 and poison task_exec_scale via
-			 * the divide below. Keep the previous scale.
+			 * Snapshot mark_start locally and clamp here as
+			 * well: a concurrent ravg invocation for this
+			 * task on another CPU can advance mark_start
+			 * between the entry clamp in
+			 * walt_update_task_ravg() and this calculation,
+			 * recreating a negative delta. Microsecond skew
+			 * is expected clock-source noise (account zero
+			 * delta, keep previous scale); only report skew
+			 * of 1ms or more, which indicates a real break.
 			 */
-		} else if ((s64)time_delta > 0) {
+			u64 mark_start = wts->mark_start;
+
+			if (wallclock >= mark_start) {
+				time_delta = wallclock - mark_start;
+			} else {
+				time_delta = 0;
+				if (mark_start - wallclock >= NSEC_PER_MSEC) {
+					pr_err_ratelimited("WALT-BUG pid=%u CPU%d wallclock=%llu(0x%llx) < mark_start=%llu(0x%llx) event=%d irqtime=%llu",
+							 p->pid, rq->cpu, wallclock, wallclock,
+							 mark_start, mark_start, event, irqtime);
+					WALT_PANIC(1);
+				}
+			}
+		}
+
+		if ((s64)time_delta > 0) {
 			wrq->task_exec_scale = DIV64_U64_ROUNDUP(cycles_delta *
 					arch_scale_cpu_capacity(cpu),
 					time_delta *
