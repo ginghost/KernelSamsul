@@ -22,44 +22,33 @@ jobs:
       # -----------------------------------------------------------------------
       # CACHING: Saves time by not re-downloading Clang every run
       # -----------------------------------------------------------------------
-      - name: Cache AOSP Clang
+      - name: Cache AOSP Clang 11
         id: cache-clang
         uses: actions/cache@v4
         with:
           path: ~/toolchains/aosp-clang
-          key: ${{ runner.os }}-aosp-clang-auto-v1
+          key: ${{ runner.os }}-aosp-clang-11-r383902-v1
 
-      - name: Setup AOSP Clang (sparse checkout, auto-detect)
+      - name: Setup AOSP Clang 11 (fork 6877366, auto-detect)
         run: |
           mkdir -p ~/toolchains
           if [ ! -x ~/toolchains/aosp-clang/current/bin/clang ]; then
-            echo "Cloning AOSP clang prebuilts (partial)..."
-            git clone --depth=1 --filter=blob:none --no-checkout \
-              https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 \
+            echo "Cloning AOSP clang 11 fork (6877366)..."
+            git clone --depth=1 \
+              https://github.com/ginghost/android_prebuilts_clang_host_linux-x86_clang-6877366.git \
               ~/toolchains/aosp-clang
-            cd ~/toolchains/aosp-clang
-            echo "Root entries on HEAD:"
-            git ls-tree --name-only HEAD
-            TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r383902' | head -n 1)
-            if [ -z "$TARGET" ]; then
-              TARGET=$(git ls-tree --name-only HEAD | grep -E '^clang-r[0-9]+[a-z0-9]*$' | sort -V | tail -n 1)
-            fi
-            if [ -n "$TARGET" ]; then
-              echo "Selecting toolchain directory: $TARGET"
-              git sparse-checkout init --cone
-              git sparse-checkout set "$TARGET"
-              git checkout
-              ln -sfn "$TARGET" current
-            elif git ls-tree --name-only HEAD | grep -qx 'bin'; then
-              echo "Toolchain files are at repo root, checking out everything"
-              git checkout
-              ln -sfn . current
-            else
-              echo "ERROR: no clang-r* directory or root bin/ found on HEAD"
+            CLANG_BIN=$(find ~/toolchains/aosp-clang -maxdepth 5 \( -type f -o -type l \) -name clang -path '*/bin/clang' | head -n 1)
+            if [ -z "$CLANG_BIN" ]; then
+              echo "ERROR: prebuilt bin/clang not found in fork, tree is:"
+              find ~/toolchains/aosp-clang -maxdepth 3 | head -n 100
               exit 1
             fi
+            echo "Found clang at: $CLANG_BIN"
+            PARENT=$(dirname "$(dirname "$CLANG_BIN")")
+            REL=$(realpath --relative-to="$HOME/toolchains/aosp-clang" "$PARENT")
+            ln -sfn "$REL" ~/toolchains/aosp-clang/current
           else
-            echo "Using cached AOSP clang"
+            echo "Using cached AOSP clang 11"
           fi
           test -x ~/toolchains/aosp-clang/current/bin/clang
           ~/toolchains/aosp-clang/current/bin/clang --version | head -n 2
@@ -76,7 +65,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-kernel-ccache-aosp-clang-auto-${{ github.ref_name }}-${{ hashFiles('arch/arm64/configs/vendor/samsung/gta4xlve.config', 'arch/arm64/configs/vendor/samsung/*defconfig') }}
+          key: ${{ runner.os }}-kernel-ccache-aosp-clang-11-r383902-${{ github.ref_name }}-${{ hashFiles('arch/arm64/configs/vendor/samsung/gta4xlve.config', 'arch/arm64/configs/vendor/samsung/*defconfig') }}
           restore-keys: |
             ${{ runner.os }}-kernel-ccache-${{ github.ref_name }}-
             ${{ runner.os }}-kernel-ccache-
