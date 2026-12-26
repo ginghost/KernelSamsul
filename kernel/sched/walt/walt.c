@@ -2846,6 +2846,19 @@ static void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int even
 	walt_lockdep_assert_rq(rq, p);
 
 	/*
+	 * Use one clock source for all ravg accounting. Callers
+	 * historically passed a mix of walt_sched_clock() and
+	 * walt_rq_clock(); the latter (rq->clock cached per-rq) can
+	 * differ from sched_clock() by us-to-ms across CPUs, which
+	 * is what stamped mark_start values that later events
+	 * appear to precede. Window rollover already runs on
+	 * walt_sched_clock(), so re-reading that single source here
+	 * keeps every stamp comparable. The clamp below remains as
+	 * the guard for genuine cross-CPU sched_clock skew.
+	 */
+	wallclock = walt_sched_clock();
+
+	/*
 	 * Clamp skewed wallclock at the source: after a migration the
 	 * destination rq's clock can read a few us behind the
 	 * mark_start stamped on the source cpu. Every downstream
@@ -2895,8 +2908,22 @@ done:
 	 * Keeping the larger mark_start loses at most that skew of
 	 * accounted runtime, bounded by the resynced window sums.
 	 */
-	if (wallclock > wts->mark_start)
-		wts->mark_start = wallclock;
+	{
+		/*
+		 * Atomic monotonic update: two ravg invocations for
+		 * the same task on different CPUs can interleave at
+		 * done; a plain read-max-write could regress the
+		 * field after a larger value was stored by the other
+		 * invocation. cmpxchg loop keeps it monotonic.
+		 */
+		u64 prev_ms;
+
+		do {
+			prev_ms = READ_ONCE(wts->mark_start);
+			if (wallclock <= prev_ms)
+				break;
+		} while (cmpxchg(&wts->mark_start, prev_ms, wallclock) != prev_ms);
+	}
 	if (wts->mark_start > (wts->window_start + sched_ravg_window))
 		WALT_BUG(WALT_BUG_WALT, p,
 			"CPU%d: %s task %s(%d)'s ms=%llu is ahead of ws=%llu by more than 1 window on rq=%d event=%d",
